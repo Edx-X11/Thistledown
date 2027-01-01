@@ -148,7 +148,7 @@ class Space {
     if (m.k === 'days' && m.days && typeof m.days === 'object') { for (const d of new Set([...Object.keys(m.days).map(Number), ...this.days.keys()])) { const mine = this.days.get(d); if (Number.isInteger(d) && m.days[d] !== mine?.x && m.days[d] !== undefined) this.mesh.tell(id, { k: 'ids', day: d, ids: (mine?.ids || []).map(i => i.slice(0, 12)) }); else if (m.days[d] === undefined && mine) this.give(id, mine.ids); } return; }
     if (m.k === 'ids' && Array.isArray(m.ids)) { const has = new Set(m.ids); return this.give(id, (this.days.get(m.day)?.ids || []).filter(i => !has.has(i.slice(0, 12)))); }
     if (m.k === 'evs' && Array.isArray(m.ev)) return this.take(m.ev, id);
-    if (m.k === 'tracks') return this.call.names(id, m.map);
+    if (m.k === 'tracks') return this.call.names(id, m.map, m.watch);
     return Files.asked(this, id, m);
   }
   give(id, ids) { let part = [], n = 0; const go = () => { this.mesh.tell(id, { k: 'evs', ev: part }); part = []; n = 0; }; for (const i of ids) { const e = this.events.get(i); part.push(e); n += e.b.length + 400; if (n > 90000) go(); } if (part.length) go(); }

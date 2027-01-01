@@ -8,7 +8,7 @@ What you say is encrypted with a key that only your two devices can work out. To
 
 Press the phone or camera in a private chat, or join a voice channel in a space. In the call you can turn on your camera, share your screen with its sound, mute, deafen, and set how loud each person is.
 
-- Screen sharing asks what it's for: text, games at 1080p or 1440p, everything up to 4K, or a slow connection. Your device sends a copy to each person, so 4K to several people needs a lot of upload.
+- Screen sharing asks what it's for: text, games at 1080p or 1440p, everything up to 4K, or a slow connection. In a space, people press **Watch** to see it, and it's only sent to those who do: your own picture says how many are watching. Between two friends it shows by itself. Each person watching gets their own copy from your device, so 4K to several people still needs a lot of upload.
 - **Whisper** is on a person's profile during a call. Only they hear you; nothing is sent to the others.
 - Their volume goes up to 200%.
 - The small window button on a video keeps it on top of everything else.

@@ -5,8 +5,9 @@ const Calls = { boost: new WeakMap(), now: null, muted: false, deaf: false, held
 const Beep = { play(notes, vol = .06) { if (!Settings.v.sounds) return; try { const c = Calls.sound(); let t = c.currentTime + .02; for (const [f, d] of notes) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + .02); t += d * .7; } } catch {} }, in: () => Beep.play([[440, .12], [660, .16]]), out: () => Beep.play([[560, .12], [390, .16]]), msg: () => Beep.play([[740, .1], [880, .12]], .04), ring: () => Beep.play([[523, .2], [659, .2], [784, .35]], .08) };
 
 class Call {
-  constructor(space) { this.space = space; this.at = null; this.mine = {}; this.theirs = new Map(); this.map = new Map(); this.senders = new Map(); this.levels = new Map(); }
-  state() { return { c: this.at, mute: Calls.muted, deaf: Calls.deaf, cam: !!this.mine.cam, screen: !!this.mine.screen, since: this.since }; }
+  constructor(space) { this.space = space; this.at = null; this.mine = {}; this.theirs = new Map(); this.map = new Map(); this.senders = new Map(); this.levels = new Map(); this.viewers = new Set(); this.watching = new Set(); this.passed = new Set(); }
+  /** pick: this app says whose screen it's watching, so a screen only goes to people who are. */
+  state() { return { pick: 1, c: this.at, mute: Calls.muted, deaf: Calls.deaf, cam: !!this.mine.cam, screen: !!this.mine.screen, since: this.since }; }
   /** Who's in a voice channel, by what they say about themselves. */
   in(c) { return this.space.people().filter(p => p.on && (p.me ? this.at === c : p.voice?.c === c)); }
   get peers() { return [...this.space.mesh.people].filter(([, w]) => w.state.voice?.c === this.at).map(([id]) => id); }
@@ -17,7 +18,7 @@ class Call {
     this.at = c; this.since = Date.now(); Calls.now = this; if (m) { this.mine.mic = m; this.watch(Me.pub, m); } this.gate(); Beep.in(); await this.space.mesh.hello(); this.check(); tellAll('call');
     if (this.space.dm && !this.peers.length) { this.ringing = setInterval(() => { if (this.peers.length || Date.now() - this.since > 45000) return clearInterval(this.ringing); this.space.mesh.say('ring', { c }, undefined, true); Beep.ring(); }, 3000); this.space.mesh.say('ring', { c }, undefined, true); Beep.ring(); }
   }
-  async leave() { if (!this.at) return; Calls.whisper = null; clearInterval(this.ringing); this.at = null; if (Calls.now === this) Calls.now = null; for (const s of Object.values(this.mine)) s.getTracks().forEach(t => t.stop()); this.mine = {}; for (const id of [...this.senders.keys()]) this.part(id); for (const l of this.levels.values()) l.stop(); this.levels.clear(); this.theirs.clear(); Beep.out(); tellAll('call'); await this.space.mesh.hello(); }
+  async leave() { if (!this.at) return; Calls.whisper = null; clearInterval(this.ringing); this.at = null; if (Calls.now === this) Calls.now = null; for (const s of Object.values(this.mine)) s.getTracks().forEach(t => t.stop()); this.mine = {}; for (const id of [...this.senders.keys()]) this.part(id); for (const l of this.levels.values()) l.stop(); this.levels.clear(); this.theirs.clear(); this.watching.clear(); this.viewers.clear(); this.passed.clear(); Beep.out(); tellAll('call'); await this.space.mesh.hello(); }
   /** Somebody's ringing in a conversation. */
   rung(who, d) { if (!this.space.dm || who.pub !== this.space.d.with || this.at || Calls.now) return; clearTimeout(this.bell); const fresh = !this.ringer; this.ringer = d.c; this.bell = setTimeout(() => { this.ringer = null; tellAll('call'); }, 7000); if (Me.p.status !== 'busy') Beep.ring(); if (fresh) { tellAll('call'); tellAll('ringing', this.space); } }
   decline() { this.ringer = null; clearTimeout(this.bell); tellAll('call'); }
@@ -39,17 +40,23 @@ class Call {
 
   /** Makes one person's connection carry exactly what we're sharing now. */
   sync(id) {
-    const p = this.space.mesh.peers.get(id); if (!p?.up) return; const have = this.senders.get(id) || new Map(); this.senders.set(id, have); const want = new Map(); if (this.at && this.peers.includes(id)) for (const [what, s] of Object.entries(this.mine)) for (const t of s.getTracks()) want.set(t, [what, s]);
-    this.space.mesh.tell(id, { k: 'tracks', map: Object.fromEntries(Object.entries(this.mine).map(([w, s]) => [s.id, w])) });
+    const p = this.space.mesh.peers.get(id); if (!p?.up) return; const have = this.senders.get(id) || new Map(); this.senders.set(id, have); const want = new Map(); if (this.at && this.peers.includes(id)) for (const [what, s] of Object.entries(this.mine)) if (what !== 'screen' || this.sees(id)) for (const t of s.getTracks()) want.set(t, [what, s]);
+    this.space.mesh.tell(id, { k: 'tracks', map: Object.fromEntries(Object.entries(this.mine).map(([w, s]) => [s.id, w])), watch: this.watching.has(id) });
     for (const [t, s] of have) if (!want.has(t)) { try { p.pc.removeTrack(s); } catch {} have.delete(t); }
     for (const [t, [what, s]] of want) if (!have.has(t)) { const x = p.pc.addTrack(t, s); have.set(t, x); if (Calls.whisper && what === 'mic') this.hush(); if (t.kind === 'video') setTimeout(() => { try { const q = x.getParameters(); if (q.encodings?.length) { q.encodings[0].maxBitrate = what === 'screen' ? this.rate || 6e6 : Math.max(4e5, 2e6 / Math.max(1, this.peers.length / 2)); x.setParameters(q).catch(() => {}); } } catch {} }, 1500); }
   }
   part(id) { const p = this.space.mesh.peers.get(id); for (const s of this.senders.get(id)?.values() || []) try { p?.pc.removeTrack(s); } catch {} this.senders.delete(id); this.theirs.delete(id); this.levels.get(id)?.stop(); this.levels.delete(id); }
   meet(id) { if (this.at) this.check(); }
-  lost(id) { this.senders.delete(id); this.theirs.delete(id); this.map.delete(id); this.levels.get(id)?.stop(); this.levels.delete(id); tellAll('call'); }
+  lost(id) { this.viewers.delete(id); this.senders.delete(id); this.theirs.delete(id); this.map.delete(id); this.levels.get(id)?.stop(); this.levels.delete(id); tellAll('call'); }
   /** Compares who's in the channel with who we're connected to, whenever anybody comes or goes. */
-  check() { if (!this.at) { if (this.was !== undefined) this.was = undefined; return; } const now = new Set(this.peers); for (const id of now) { if (!this.senders.has(id)) this.sync(id); } for (const id of [...this.senders.keys()]) if (!now.has(id)) this.part(id); if (Calls.whisper) this.hush(); const k = [...now].sort().join(); if (this.was !== undefined && this.was !== k) { now.size > this.was.split(',').filter(Boolean).length ? Beep.in() : Beep.out(); } if (this.was !== k) { this.was = k; tellAll('call'); } }
-  names(id, map) { if (!map || typeof map !== 'object') return; this.map.set(id, map); tellAll('call'); }
+  check() { if (!this.at) { if (this.was !== undefined) this.was = undefined; return; } const now = new Set(this.peers); for (const id of now) { if (!this.senders.has(id)) this.sync(id); } for (const id of [...this.senders.keys()]) if (!now.has(id)) this.part(id); if (Calls.whisper) this.hush(); this.screens(); const k = [...now].sort().join(); if (this.was !== undefined && this.was !== k) { now.size > this.was.split(',').filter(Boolean).length ? Beep.in() : Beep.out(); } if (this.was !== k) { this.was = k; tellAll('call'); } }
+  names(id, map, watch) { if (!map || typeof map !== 'object') return; this.map.set(id, map); const was = this.viewers.has(id); watch === true ? this.viewers.add(id) : this.viewers.delete(id); if (was !== this.viewers.has(id) && this.mine.screen) this.sync(id); tellAll('call'); }
+  /** Does our screen go to them? To people who asked for it, and to older versions, which can't ask. */
+  sees(id) { return this.viewers.has(id) || !this.space.mesh.people.get(id)?.state.voice?.pick; }
+  /** Starts or stops watching somebody's screen. Nothing is sent to us until we ask. */
+  look(id, on) { on ? (this.watching.add(id), this.passed.delete(id)) : (this.watching.delete(id), this.passed.add(id)); this.sync(id); tellAll('call'); }
+  /** Between two friends a screen shows by itself. In a group it's up to you. Once somebody stops sharing, that's forgotten. */
+  screens() { for (const id of this.peers) { const v = this.space.mesh.people.get(id)?.state.voice; if (v?.screen) { if (this.space.dm && !this.watching.has(id) && !this.passed.has(id) && this.space.mesh.peers.get(id)?.up) this.look(id, true); } else { this.passed.delete(id); if (this.watching.delete(id)) this.sync(id); } } for (const s of [this.watching, this.viewers]) for (const id of s) if (!this.space.mesh.people.has(id)) s.delete(id); }
   track(id, e) {
     const s = e.streams[0]; if (!s) return; const o = this.theirs.get(id) || { streams: new Map() }; this.theirs.set(id, o); o.streams.set(s.id, s); if (e.track.kind === 'audio') this.watch(id, s); s.onremovetrack = () => { if (!s.getTracks().length) o.streams.delete(s.id); tellAll('call'); }; tellAll('call');
   }

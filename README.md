@@ -15,7 +15,7 @@ Thistledown is the fluff that carries a thistle's seeds from place to place on t
 ## What's in it
 
 - **Spaces.** Send a link and people are in, with nothing to install. Channels, roles, pins, replies, reactions and invites, laid out the way you're used to. A space lives on its members' devices, so there's no server to rent.
-- **Calls.** Voice channels, video and screen sharing with sound, up to 4K at 60 a second if your connection can take it. Whisper to one person, turn someone up to 200%, or keep a video on top of your game.
+- **Calls.** Voice channels, video and screen sharing with sound, up to 4K at 60 a second if your connection can take it, sent only to people who watch. Whisper to one person, turn someone up to 200%, or keep a video on top of your game.
 - **Media.** Pictures, GIFs, video, music, voice messages and any file up to 4 GB. Big ones come from several people at once.
 - **Friends.** Private chats and calls, encrypted with a key only the two of you can work out.
 - **IRC.** TLS, SASL, server history, typing, replies and reactions where the network has them, channel browsing, on your phone through your own computer, nick colours and mIRC formatting.
