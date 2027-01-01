@@ -42,7 +42,7 @@ class Mesh {
   /** Sends something signed. Groups hear it over every direct connection and pass it on; the long way round too when it's needed. */
   async say(kind, data, to, far) {
     if (!this.on) return 0; const m = { i: b64(rnd(9)), f: this.id, p: Me.pub, k: kind, t: Date.now(), d: JSON.stringify(data), ...(to ? { o: to } : {}) }; m.s = await Me.sign(this.words(m)); this.seen.set(m.i, m.t); const w = JSON.stringify(m); let n = 0;
-    const one = to && this.peers.get(to); if (one?.up) { this.put(one, w); return 1; }
+    const one = to && far !== 'line' && this.peers.get(to); if (one?.up) { this.put(one, w); return 1; }
     if (!to) n = this.pass(w, null); if (far || to || this.apart()) n += await this.line.say(w); return n;
   }
   words(m) { return JSON.stringify(['edx1', this.line.tag, m.i, m.f, m.k, m.t, m.d, m.o || '']); }
@@ -74,7 +74,23 @@ class Mesh {
      .catch(() => this.drop(id, p));
   }
   gathered(pc) { return pc.iceGatheringState === 'complete' ? 0 : new Promise(r => { const t = setTimeout(r, 2500); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }); }); }
+  /** In a call, each side says it's there every second. The browser alone takes seven seconds to notice a dead line. */
+  beat1(id) { const p = this.peers.get(id); if (!p?.up) return; this.tell(id, { k: 'pulse' }); if (p.pulse && !p.ill && Date.now() - p.pulse > 3200) this.sick(id, p, true); }
+  /** A connection that has gone quiet: look for a new way through, such as from Wi-Fi to mobile data, without hanging up.
+      The old way may be gone, so this is agreed over the relays. */
+  sick(id, p, sure) {
+    if (p.ill || !p.up) return; p.ill = Date.now(); this.hooks.event('people'); const go = () => { if (this.peers.get(id) !== p || !p.ill) return; if (Date.now() - p.ill > 25000) return this.drop(id, p); this.mend(id, p).catch(e => console.warn('mend', e)); p.cure = setTimeout(go, 6000); }; p.cure = setTimeout(go, sure ? 0 : 1200);
+  }
+  well(p) { if (!p.ill) return; p.ill = 0; clearTimeout(p.cure); this.hooks.event('people'); }
+  async mend(id, p) { if (this.id > id) return this.say('sig', { mend: 'please' }, id, 'line'); if (Date.now() - (p.mendAt || 0) < 4500) return; p.mendAt = Date.now(); const n = p.mendN = b64(rnd(6)), o = await p.pc.createOffer({ iceRestart: true }), new_ = this.fresh(p.pc); await p.pc.setLocalDescription(o); await new_; if (p.mendN === n) await this.say('sig', { mend: n, sdp: p.pc.localDescription }, id, 'line'); }
+  async mended(id, pub, d) {
+    const p = this.peers.get(id); if (!p?.up || p.pub !== pub) return; if (d.mend === 'please') { if (this.id < id) { this.sick(id, p); await this.mend(id, p); } return; }
+    if (d.sdp?.type === 'offer' && this.id > id) { await p.pc.setRemoteDescription(d.sdp); const new_ = this.fresh(p.pc); await p.pc.setLocalDescription(); await new_; await this.say('sig', { mend: d.mend, sdp: p.pc.localDescription }, id, 'line'); } else if (d.sdp?.type === 'answer' && this.id < id && d.mend === p.mendN && p.pc.signalingState === 'have-local-offer') await p.pc.setRemoteDescription(d.sdp);
+  }
+  /** Waits for new routes. Asked before they're looked for: the browser still says it's done with the old ones. */
+  fresh(pc, most = 1500) { return new Promise(r => { const t = setTimeout(r, most); pc.addEventListener('icecandidate', function f(e) { if (e.candidate) return; clearTimeout(t); pc.removeEventListener('icecandidate', f); r(); }); }); }
   async signal(id, pub, d) {
+    if (d.mend) return this.mended(id, pub, d);
     if (d.sdp?.type === 'offer') { if (this.id < id) return; const old = this.peers.get(id); if (old?.up) return; if (old?.offer === d.sdp.sdp) { if (old.pc.signalingState === 'stable' && old.pc.localDescription) await this.say('sig', { sdp: old.pc.localDescription }, id); return; } if (old) this.drop(id, old); if (this.peers.size >= MAX_PEERS) return; const p = this.make(id, pub); p.offer = d.sdp.sdp; await p.pc.setRemoteDescription(d.sdp); await p.pc.setLocalDescription(); await this.gathered(p.pc); await this.say('sig', { sdp: p.pc.localDescription }, id); }
     else if (d.sdp?.type === 'answer') { const p = this.peers.get(id); if (p && p.pub === pub && p.pc.signalingState === 'have-local-offer' && !p.up) await p.pc.setRemoteDescription(d.sdp); }
   }
@@ -84,7 +100,7 @@ class Mesh {
     p.ctl.onopen = () => { p.up = true; this.tries.delete(id); const w = this.people.get(id); if (w) w.near = Date.now(); this.hooks.event('up', null, null, id); this.hello(id); this.hooks.event('people'); };
     p.ctl.onmessage = e => { if (typeof e.data === 'string') { const w = this.people.get(id); if (w) w.at = w.near = Date.now(); this.hear(e.data, id).catch(x => console.warn('peer', x)); } };
     p.bin.onmessage = e => { if (e.data instanceof ArrayBuffer) this.hooks.event('bytes', e.data, null, id); };
-    p.ctl.onclose = () => this.drop(id, p); pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) this.drop(id, p); };
+    p.ctl.onclose = () => this.drop(id, p); pc.onconnectionstatechange = () => { const s = pc.connectionState; if (s === 'closed' || (s === 'failed' && !p.ill)) this.drop(id, p); else if (s === 'connected') this.well(p); else if (s === 'disconnected') this.sick(id, p); };
     // once connected, adding a microphone or camera is agreed over the connection itself ("perfect negotiation")
     pc.onnegotiationneeded = async () => { if (!p.up) return; try { p.making = true; await pc.setLocalDescription(); this.tell(id, { k: 'sdp', sdp: pc.localDescription }); } catch (e) { console.warn(e); } finally { p.making = false; } };
     pc.onicecandidate = e => { if (p.up && e.candidate) this.tell(id, { k: 'ice', c: e.candidate }); };
@@ -95,9 +111,12 @@ class Mesh {
     const p = this.peers.get(id); if (!p) return;
     if (m.k === 'sdp') { const clash = m.sdp.type === 'offer' && (p.making || p.pc.signalingState !== 'stable'); p.skip = !p.polite && clash; if (p.skip) return; await p.pc.setRemoteDescription(m.sdp); if (m.sdp.type === 'offer') { await p.pc.setLocalDescription(); this.tell(id, { k: 'sdp', sdp: p.pc.localDescription }); } }
     else if (m.k === 'ice') { try { await p.pc.addIceCandidate(m.c); } catch (e) { if (!p.skip) throw e; } }
+    else if (m.k === 'pulse') { p.pulse = Date.now(); if (p.ill && p.pc.connectionState === 'connected') this.well(p); }
     else this.hooks.event('direct', m, this.people.get(id) || { pub: p.pub, state: {} }, id);
   }
-  drop(id, only) { const p = this.peers.get(id); if (!p || (only && p !== only)) return; this.peers.delete(id); const was = p.up; p.up = false; p.pc.close(); if (this.on && this.people.has(id)) setTimeout(() => this.on && this.people.has(id) && !this.peers.has(id) && (this.id < id ? this.reach(id, p.pub) : this.hello(id)), was ? 1000 : 12500); this.hooks.event('down', null, null, id); this.hooks.event('people'); }
+  drop(id, only) { const p = this.peers.get(id); if (!p || (only && p !== only)) return; this.peers.delete(id); const was = p.up; p.up = false; clearTimeout(p.cure); p.pc.close(); if (this.on && this.people.has(id)) setTimeout(() => this.on && this.people.has(id) && !this.peers.has(id) && (this.id < id ? this.reach(id, p.pub) : this.hello(id)), was ? 1000 : 12500); this.hooks.event('down', null, null, id); this.hooks.event('people'); }
+  /** The network changed: try everybody again now. */
+  again() { if (!this.on) return; for (const p of this.peers.values()) p.mendAt = 0; this.tries.clear(); for (const [id, p] of this.peers) if (p.up && p.pc.connectionState !== 'connected') this.sick(id, p); this.hello(); }
   prune() { const now = Date.now(); let n = 0; for (const [id, w] of this.people) if (!this.peers.get(id)?.up && now - w.at > 80000) { this.people.delete(id); n++; } for (const [i, t] of this.seen) if (now - t > 2 * SKEW) this.seen.delete(i); if (n) this.hooks.event('people'); }
   /** Everybody here, once each, with their liveliest device. */
   here() { const o = new Map(); for (const [id, w] of this.people) { const e = o.get(w.pub); if (!e || w.state.voice || (!e.state.voice && w.at > e.at)) o.set(w.pub, { ...w, id, direct: !!this.peers.get(id)?.up }); } return o; }
