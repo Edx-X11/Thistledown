@@ -113,7 +113,7 @@ class Space {
   }
   /** Bot commands people here are offering right now. */
   commands() { return this.people().filter(p => p.on).flatMap(p => p.bots.flatMap(b => (Array.isArray(b?.cmds) ? b.cmds : []).slice(0, 30).map(c => ({ name: oneLine(c?.[0], 24).replace(/\s/g, ''), help: oneLine(c?.[1], 100), bot: oneLine(b.name, 32) })))).filter(c => c.name); }
-  presence() { return { name: Me.p.name, ...(Store.stay ? { keep: true } : {}), status: Me.p.status === 'gone' ? 'away' : Me.p.status, say: Me.p.say, ...(Activity.now && !this.d.noact ? { act: Activity.now } : {}), ...Servers.share(this), ...(this.call.at ? { voice: this.call.state() } : {}), ...(this.dm ? {} : { bots: globalThis.Scripts?.offers(this) || [] }) }; }
+  presence() { return { name: Me.p.name, ...(Store.stay ? { keep: true } : {}), status: Me.p.status === 'gone' ? 'away' : Me.p.status, say: Me.p.say, ...(Activity.now && !this.d.noact ? { act: Activity.now } : {}), ...Servers.share(this), ...(this.call.at ? { voice: this.call.state() } : {}), ...(this.dm ? {} : { bots: [...(globalThis.Scripts?.offers(this) || []), ...Apps.offers(this)] }) }; }
 
   // ---- doing things
   async send(c, { text = '', files = [], re = null, me = false, pics = {}, bot = null }) { text = manyLines(text, 4000).trim(); if (!text && !files.length) return; if (!bot && !this.can('post', c)) throw new Error('Only moderators can post here.'); return this.write('msg', c, { text, ...(files.length ? { files } : {}), ...(re ? { re } : {}), ...(me ? { me } : {}), ...(Object.keys(pics).length ? { pics } : {}), ...(bot ? { bot } : {}) }); }

@@ -1,6 +1,6 @@
 # Bots and scripts
 
-Scripts are written in [RBIScript](https://script.etworks.xyz/), under **Settings, Scripts and bots**.
+Scripts are written in [RBIScript](https://script.etworks.xyz/), under **Settings, Scripts and bots**. For Python, JavaScript or anything else, see [Bots in any language](Bots-in-Any-Language).
 
 ## A bot
 

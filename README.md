@@ -31,7 +31,7 @@ Thistledown is the fluff that carries a thistle's seeds from place to place on t
 - **The Patch.** The same open rooms as people in Thistle and Thistle Mail.
 - **Profiles.** GIF pictures, two-colour themes, bios, badges you make yourself or are given, one for your years here, and a nickname for each space.
 - **Emoji.** Make your own for a space, moving ones too, and use them anywhere.
-- **Bots and commands** in RBIScript. Six are ready to switch on. [Write one](wiki/Bots-and-Scripts.md)
+- **Bots and commands** in RBIScript. Six are ready to switch on. [Write one](wiki/Bots-and-Scripts.md), or use [Python, JavaScript or any other language](wiki/Bots-in-Any-Language.md).
 - **Themes.** Thistle's moods, eight full themes, your own in RBIScript that can react to the time, the space and calls, your own background behind frosted glass, and your own CSS on top. Shared screens and videos light up what's around them. [Make one](wiki/Themes.md)
 
 | | |
@@ -95,7 +95,7 @@ flowchart LR
 
 ## The guide
 
-[Getting started](wiki/Getting-Started.md) · [Spaces](wiki/Spaces.md) · [Friends and calls](wiki/Friends-and-Calls.md) · [IRC](wiki/IRC.md) · [Matrix](wiki/Matrix.md) · [XMPP](wiki/XMPP.md) · [Twitch](wiki/Twitch.md) · [Rich presence](wiki/Rich-Presence.md) · [Game servers](wiki/Game-Servers.md) · [Bots and scripts](wiki/Bots-and-Scripts.md) · [Themes](wiki/Themes.md) · [Keeper](wiki/Keeper.md) · [Privacy and security](wiki/Privacy-and-Security.md) · [How it works](wiki/How-It-Works.md) · [When something goes wrong](wiki/Troubleshooting.md)
+[Getting started](wiki/Getting-Started.md) · [Spaces](wiki/Spaces.md) · [Friends and calls](wiki/Friends-and-Calls.md) · [IRC](wiki/IRC.md) · [Matrix](wiki/Matrix.md) · [XMPP](wiki/XMPP.md) · [Twitch](wiki/Twitch.md) · [Rich presence](wiki/Rich-Presence.md) · [Game servers](wiki/Game-Servers.md) · [Bots and scripts](wiki/Bots-and-Scripts.md) · [Bots in any language](wiki/Bots-in-Any-Language.md) · [Themes](wiki/Themes.md) · [Keeper](wiki/Keeper.md) · [Privacy and security](wiki/Privacy-and-Security.md) · [How it works](wiki/How-It-Works.md) · [When something goes wrong](wiki/Troubleshooting.md)
 
 ## Licence
 

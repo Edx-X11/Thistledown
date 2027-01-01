@@ -33,7 +33,7 @@ const Me = {
 const Backup = {
   ROUNDS: 600000,
   async key(pw, salt, rounds) { return sub.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, await sub.importKey('raw', te.encode(pw.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); },
-  KEYS: ['me', 'spaces', 'friends', 'networks', 'settings', 'scripts', 'patch', 'gifs'],
+  KEYS: ['me', 'spaces', 'friends', 'networks', 'settings', 'scripts', 'apps', 'patch', 'gifs'],
   async make(pw) { if (pw.length < 10) throw new Error('Use at least 10 characters. A few random words work well.'); const d = {}; for (const k of this.KEYS) d[k] = await Store.load(k, null); const salt = rnd(16); return JSON.stringify({ app: 'thistledown', v: 1, rounds: this.ROUNDS, salt: b64(salt), box: await seal(await this.key(pw, salt, this.ROUNDS), JSON.stringify(d)) }); },
   async use(text, pw) { let a; try { a = JSON.parse(text); } catch {} if (a?.app !== 'thistledown' || a.v !== 1 || !(a.rounds >= 100000 && a.rounds <= 5e6)) throw new Error("That isn't a Thistledown backup."); let d; try { d = JSON.parse(await unseal(await this.key(pw, unb64(a.salt), a.rounds), a.box)); } catch { throw new Error('That password is wrong, or the file is damaged.'); } for (const k of this.KEYS) if (d[k] != null) await Store.save(k, d[k]); },
 };

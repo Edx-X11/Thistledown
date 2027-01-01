@@ -14,6 +14,7 @@
 - [Profile styles](Profile-Styles)
 - [Themes](Themes)
 - [Bots and scripts](Bots-and-Scripts)
+- [Bots in any language](Bots-in-Any-Language)
 - [Privacy and security](Privacy-and-Security)
 - [How it works](How-It-Works)
 - [Troubleshooting](Troubleshooting)

@@ -47,6 +47,7 @@ type Server struct {
 	host  string
 	lan   *Lan
 	games *Games
+	bots  *Bots
 	mu    sync.Mutex
 	pages map[*page]bool
 	left  time.Time
@@ -60,7 +61,7 @@ func New(st *store.Store, info Info) *Server {
 	b := make([]byte, 24)
 	rand.Read(b)
 	info.Platform = runtime.GOOS
-	return &Server{S: st, Info: info, Token: hex.EncodeToString(b), pages: map[*page]bool{}, games: &Games{want: map[*page]bool{}, now: map[io.ReadWriteCloser]string{}}, left: time.Now()}
+	return &Server{S: st, Info: info, Token: hex.EncodeToString(b), pages: map[*page]bool{}, bots: newBots(), games: &Games{want: map[*page]bool{}, now: map[io.ReadWriteCloser]string{}}, left: time.Now()}
 }
 
 // Start listens on this device only. port 0 is any free one; keeping the same one keeps the browser's permissions.
@@ -188,6 +189,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if n, ok := strings.CutPrefix(r.URL.Path, "/matrix/"); ok && r.Method == "GET" {
 		s.signedIn(w, n, r.URL.Query().Get("loginToken"))
+		return
+	}
+	if r.URL.Path == "/bot" || strings.HasPrefix(r.URL.Path, "/bot/") {
+		s.bots.serve(w, r)
 		return
 	}
 	c, err := r.Cookie(s.cookie())
@@ -357,12 +362,17 @@ func (s *Server) window(w http.ResponseWriter, r *http.Request) {
 		}
 		var n note
 		if json.Unmarshal(b, &n) == nil {
+			if strings.HasPrefix(n.Op, "bot.") {
+				s.bots.hear(p, n)
+				continue
+			}
 			p.hear(n, s.lan, s.games)
 		}
 	}
 	close(done)
 	p.close()
 	s.games.Want(p, false)
+	s.bots.gone(p)
 	s.mu.Lock()
 	delete(s.pages, p)
 	s.left = time.Now()
