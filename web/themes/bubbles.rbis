@@ -1,0 +1,13 @@
+// @name         Bubbles
+// @description  Soft and round, by day or by night.
+
+theme.base(theme.night ? :rose : :dawn)
+if theme.night {
+    theme.colors(bg: "#14131f", panel: "#22203a", accent: "#b9a7ff", fill: "#8f78f0")
+} else {
+    theme.colors(bg: "#f7f5ff", panel: "#e9e4ff", accent: "#5a45b8", fill: "#6a52d1")
+}
+theme.font(:rounded)
+theme.corners(14)
+theme.rail(:circle)
+theme.messages(:bubbles)

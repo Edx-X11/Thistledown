@@ -1,0 +1,7 @@
+// @name         Aurora
+// @description  Green and violet light behind everything.
+
+theme.colors(bg: "#0a1220", panel: "#101c2e", ink: "#dcebf2", accent: "#7fe3c4", fill: "#3fae8f")
+theme.gradient("#0a1220", "#123a3c", "#1d5a4c", "#3a2f63", "#0c1020", angle: 165)
+theme.corners(10)
+theme.rule("#composer .box", "background: color-mix(in srgb, var(--panel) 80%, transparent)")

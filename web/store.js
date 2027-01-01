@@ -31,7 +31,7 @@ const Core = (() => {
   function start() {
     if (!Store.core) return; ws = new WebSocket(new URL('ws', location.href).href.replace(/^http/, 'ws'));
     ws.onopen = () => { tries = 0; listen(); tellAll('core', true); };
-    ws.onmessage = e => { const m = JSON.parse(e.data); if (m.op === 'lan.heard') tags.get(m.tag)?.(m.data); else if (m.op === 'link') tellAll('link', m.data); else pipes.get(m.id)?.(m); };
+    ws.onmessage = e => { const m = JSON.parse(e.data); if (m.op === 'lan.heard') tags.get(m.tag)?.(m.data); else if (m.op === 'link') tellAll('link', m.data); else if (m.op === 'activity') Activity.heard(m.id, m.data || ''); else pipes.get(m.id)?.(m); };
     ws.onclose = () => { for (const f of [...pipes.values()]) f({ op: 'irc.closed', error: 'EDX Chat stopped for a moment.' }); tellAll('core', false); setTimeout(start, Math.min(15000, 500 * 2 ** tries++)); };
   }
   return { start, say, tag: (t, f) => { f ? tags.set(t, f) : tags.delete(t); listen(); }, pipe: (id, f) => f ? pipes.set(id, f) : pipes.delete(id), get up() { return ws?.readyState === 1; } };

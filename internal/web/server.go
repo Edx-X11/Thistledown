@@ -38,6 +38,7 @@ type Server struct {
 
 	host  string
 	lan   *Lan
+	games *Games
 	mu    sync.Mutex
 	pages map[*page]bool
 	left  time.Time
@@ -48,7 +49,7 @@ func New(st *store.Store, info Info) *Server {
 	b := make([]byte, 24)
 	rand.Read(b)
 	info.Platform = runtime.GOOS
-	return &Server{S: st, Info: info, Token: hex.EncodeToString(b), pages: map[*page]bool{}, left: time.Now()}
+	return &Server{S: st, Info: info, Token: hex.EncodeToString(b), pages: map[*page]bool{}, games: &Games{want: map[*page]bool{}, now: map[io.ReadWriteCloser]string{}}, left: time.Now()}
 }
 
 // Start listens on this device only. port 0 is any free one; keeping the same one keeps the browser's permissions.
@@ -106,7 +107,7 @@ func (s *Server) Link(u string) {
 	s.mu.Unlock()
 }
 
-const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; media-src 'self' data: blob: https:; connect-src 'self' ws: wss: blob: https://api.open-meteo.com https://geocoding-api.open-meteo.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; media-src 'self' data: blob: https:; connect-src 'self' ws: wss: blob: https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.github.com https://public.api.bsky.app https://cloudflare-dns.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
 
 func (s *Server) cookie() string {
 	_, port, _ := strings.Cut(s.host, ":")
@@ -294,11 +295,12 @@ func (s *Server) window(w http.ResponseWriter, r *http.Request) {
 		}
 		var n note
 		if json.Unmarshal(b, &n) == nil {
-			p.hear(n, s.lan)
+			p.hear(n, s.lan, s.games)
 		}
 	}
 	close(done)
 	p.close()
+	s.games.Want(p, false)
 	s.mu.Lock()
 	delete(s.pages, p)
 	s.left = time.Now()

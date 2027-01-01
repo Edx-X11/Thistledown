@@ -25,4 +25,5 @@ Save a backup on one and use it on the other. Both stay you, and they catch each
 | The web version, Chromium | The same, apart from IRC |
 | Windows, Mac, FreeBSD | Built, not yet run by the tests |
 | Firefox and Safari | Not yet |
+| Real games, Spotify, and music on a Mac or Windows | Not yet: the tests use a pretend game and a pretend player on Linux |
 | Public relays and real IRC networks | Not by the tests, which use stand-ins on the same computer |

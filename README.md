@@ -14,18 +14,23 @@ Themed with <a href="https://github.com/Edx-X11/E_DX-Rose">E_DX Rose</a>, script
 - **Media.** Pictures, GIFs, video, music, voice messages and any file up to 4 GB. Big ones come from several people at once.
 - **Friends.** Private chats and calls, encrypted with a key only the two of you can work out.
 - **IRC.** TLS, SASL, server history, typing, replies and reactions where the network has them, channel browsing, nick colours and mIRC formatting.
+- **Rich presence.** What you're playing, hearing or making: by hand, from a script, or noticed by itself if you turn that on. Games that support Discord's rich presence work while Discord is closed. Spotify shows the song, a moving bar and a link. [How](wiki/Rich-Presence.md)
+- **Connections.** Your domain, GitHub, Steam, VRChat, Minecraft and more on your profile. Domains, GitHub and Bluesky can be proved.
+- **Threads**, so a side topic doesn't bury the channel.
 - **The Patch.** The same open rooms as people in Thistle and Thistle Mail.
 - **Profiles.** GIF pictures, two-colour themes, bios, a badge for your years here, and a nickname for each space.
 - **Emoji.** Make your own for a space, moving ones too, and use them anywhere.
 - **Bots and commands** in RBIScript. Six are ready to switch on. [Write one](wiki/Bots-and-Scripts.md)
-- **Moods.** Thistle's looks, and your own.
+- **Themes.** Thistle's moods, six full themes, your own in RBIScript that can react to the time, the space and calls, and your own CSS on top. Shared screens and videos light up what's around them. [Make one](wiki/Themes.md)
 
 | | |
 |---|---|
 | <img src="docs/call.png" alt="A video call in a voice channel"> | <img src="docs/irc.png" alt="An IRC channel"> |
 | **Calls** in a voice channel | **IRC** in the same window |
-| <img src="docs/profile.png" alt="A profile with a colour theme and badges"> | <img src="docs/mood.png" alt="The Rainy Tower mood"> |
-| **Profiles** with a theme and badges | **Moods** from Thistle |
+| <img src="docs/profile-full.png" alt="A profile with a game, connections and badges"> | <img src="docs/glow.png" alt="A shared screen lighting up the window around it"> |
+| **Profiles** with rich presence and connections | **Glow** around a shared screen |
+| <img src="docs/theme-aurora.png" alt="The Aurora theme"> | <img src="docs/theme-terminal.png" alt="The Terminal theme"> |
+| **Aurora** | **Terminal** |
 
 ## Good to know
 
@@ -36,7 +41,7 @@ Having no server is the point, and it has a price:
 - **People you connect to can see your IP address**, which shows roughly where you are.
 - **Calls suit small groups**, since everyone sends to everyone. Video has been tested with three.
 - **Nobody can reset your account.** Save a backup.
-- **Removing someone hides them and cuts them off, but they still have the invite.** [What that means](wiki/Privacy-and-Security.md)
+- **Removing someone changes the space's key**, so their invite stops working. What they already have stays with them. [More](wiki/Privacy-and-Security.md)
 - **It isn't Discord's network.** Discord accounts, servers and bots don't connect to it.
 
 The encryption uses standard parts, but nobody outside the project has reviewed how they're put together.
@@ -78,7 +83,7 @@ flowchart LR
 
 ## The guide
 
-[Getting started](wiki/Getting-Started.md) · [Spaces](wiki/Spaces.md) · [Friends and calls](wiki/Friends-and-Calls.md) · [IRC](wiki/IRC.md) · [Bots and scripts](wiki/Bots-and-Scripts.md) · [Privacy and security](wiki/Privacy-and-Security.md) · [How it works](wiki/How-It-Works.md) · [When something goes wrong](wiki/Troubleshooting.md)
+[Getting started](wiki/Getting-Started.md) · [Spaces](wiki/Spaces.md) · [Friends and calls](wiki/Friends-and-Calls.md) · [IRC](wiki/IRC.md) · [Rich presence](wiki/Rich-Presence.md) · [Bots and scripts](wiki/Bots-and-Scripts.md) · [Themes](wiki/Themes.md) · [Privacy and security](wiki/Privacy-and-Security.md) · [How it works](wiki/How-It-Works.md) · [When something goes wrong](wiki/Troubleshooting.md)
 
 ## Licence
 

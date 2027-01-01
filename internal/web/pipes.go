@@ -37,6 +37,7 @@ type page struct {
 	mu    sync.Mutex
 	pipes map[string]net.Conn
 	tags  map[string]bool
+	stop  chan bool // ends the look at what's running
 }
 
 func (p *page) tell(n note) {
@@ -46,8 +47,10 @@ func (p *page) tell(n note) {
 	}
 }
 
-func (p *page) hear(n note, lan *Lan) {
+func (p *page) hear(n note, lan *Lan, games *Games) {
 	switch n.Op {
+	case "activity.watch":
+		p.watch(n.Data, games)
 	case "irc.open":
 		go p.dial(n)
 	case "irc.line":
@@ -144,6 +147,10 @@ func (p *page) close() {
 	p.mu.Lock()
 	all := p.pipes
 	p.pipes = nil
+	if p.stop != nil {
+		close(p.stop)
+		p.stop = nil
+	}
 	p.mu.Unlock()
 	for _, c := range all {
 		c.Close()

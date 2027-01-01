@@ -17,14 +17,25 @@ Nobody outside the project has reviewed this yet. If someone could be hurt by a 
 | Relays (public Nostr ones) | Your IP address, when you're active, and sealed data |
 | Cloudflare and Google's STUN servers | Your IP address, when you connect to someone |
 | Your local network | That EDX Chat is running, and sealed data |
+| GitHub, Bluesky, Cloudflare's DNS | Only if you press **Check** on someone's connections: your IP address and the name you looked up |
+| Spotify's picture server | Only if you show your music: a request for the cover, from the device that's playing it |
 | RBIndustries | Nothing. There's no server, account or counting |
 
 ## What it can't do
 
-- **A space has one key, and everyone with the invite has it.** Someone you remove is ignored and cut off by everyone's app, but with a changed app they could still read text that goes through relays. For a real fresh start, make a new space.
-- **Keys don't change over time.** If a space's invite or your account key is stolen, somebody who recorded sealed relay traffic could read it. Signal and Matrix protect against that; this doesn't.
+- **It can't take back what somebody already has.** When the owner or an admin removes someone, the space gets a new key, sealed for each person who stays. The old invite stops working and the one who left can't read anything new. Their copy of what came before stays with them. A moderator can remove someone, but not change the key.
+- **People who were away** get the new key from anyone who has it, for a month. After that they need a new invite.
+- **Keys don't change by themselves.** If a space's invite or your account key is stolen, somebody who recorded sealed relay traffic could read it. Signal and Matrix protect against that; this doesn't.
 - **Deleting asks everyone's app to hide a message.** It can't make them forget it.
 - **Times and years are what each person's device says.**
+
+## What you're doing
+
+Nothing is noticed or shared until you turn it on, and each space can be left out. The list of running programs stays on your device: only the name of a match is shared.
+
+## Themes from other people
+
+A theme can change how things look, and nothing else. Its CSS can't load anything from the web, because a stylesheet that could would be able to send out what's on your screen. **Ctrl or ⌘, Shift and 0** takes every theme off.
 
 ## Blocking
 

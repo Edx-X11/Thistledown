@@ -1,0 +1,11 @@
+// @name         Terminal
+// @description  IRC the way it was: one typeface, no corners, one line each.
+
+theme.base(:rose)
+theme.colors(bg: "#0c110d", deep: "#070a08", panel: "#111812", ink: "#c9e4cb", accent: "#7fdc8c", fill: "#3f8f4c")
+theme.font(:mono, size: 14)
+theme.corners(0)
+theme.rail(:square)
+theme.messages(:compact)
+theme.rule(".msg .name::before", "content: '<'; opacity: .5")
+theme.rule(".msg .name::after", "content: '>'; opacity: .5")

@@ -1,0 +1,9 @@
+// @name         Cinema
+// @description  A dark room. The light comes from whatever is being shared.
+
+theme.colors(bg: "#0b0b0d", deep: "#060607", panel: "#131316", ink: "#e3e1de", accent: "#d9b98a", fill: "#a9814a")
+theme.corners(6)
+theme.glow(:all, strength: 1, size: 1.25, blur: 70)
+theme.rule("#stage", "background: #060607")
+theme.rule("#head", "box-shadow: 0 1px 0 var(--glow, transparent)")
+theme.rule("#mebar", "background: color-mix(in srgb, var(--glow, #131316) 22%, #0b0b0d)")

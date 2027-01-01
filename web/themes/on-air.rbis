@@ -1,0 +1,9 @@
+// @name         On Air
+// @description  Quiet until you join a call, then the whole window says so.
+
+theme.colors(bg: "#121316", panel: "#1b1d22", ink: "#e6e8ec", accent: theme.in_call ? "#ff7a70" : "#9fb0c8", fill: theme.in_call ? "#d8483d" : "#54667f")
+theme.corners(8)
+if theme.in_call {
+    theme.rule("#app", "box-shadow: inset 0 0 0 3px var(--fill)")
+    theme.rule("#mebar", "background: color-mix(in srgb, var(--fill) 30%, var(--panel))")
+}

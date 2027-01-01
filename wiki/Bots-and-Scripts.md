@@ -42,11 +42,12 @@ What it gives back is sent as you.
 | `chat.me` `chat.now` | Your name, and the time in seconds |
 | `m.text` `m.from` `m.channel` `m.space` `m.files` `m.mention` `m.irc` | About a message |
 | `m.reply(text)` `m.send(text)` `m.react("👍")` | Answer it |
+| `presence.set(:playing, "Marshintine", details: "Building the loch")` `presence.clear()` | Show what you're doing. Also `:listening` `:watching` `:building` `:streaming`, and `state:` and `since:` |
 | `store.get(key, or)` `store.set(key, value)` | Remember something |
 | `weather.now("Glasgow")` | The weather, from Open-Meteo |
 
 Scripts can't read files, see your keys or use the network. One that sends more than 8 messages in 10 seconds is held back.
 
-## Moods
+## Themes
 
-Under **Settings, Look**. The same language as in Thistle: `mood.colors`, `mood.picture` and `mood.effect`. Sounds stay in Thistle.
+They have [a page of their own](Themes).

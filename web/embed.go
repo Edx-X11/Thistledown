@@ -3,5 +3,5 @@ package web
 
 import "embed"
 
-//go:embed *.html *.css *.js *.svg *.png *.webmanifest thistle fonts starters moods
+//go:embed *.html *.css *.js *.svg *.png *.webmanifest thistle fonts starters moods themes
 var Files embed.FS

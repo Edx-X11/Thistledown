@@ -1,0 +1,9 @@
+// @name         Tenement
+// @description  Red sandstone and slate, with a different stone for each space.
+
+let stone = theme.pick("#b5563c", "#c98a5a", "#8d6a7a", "#6f8796", "#a3763f")
+
+theme.colors(bg: "#1b1a1c", deep: "#131214", panel: "#262427", ink: "#ece4de", accent: theme.mix(stone, "#ffffff", 0.35), fill: stone)
+theme.font(:serif)
+theme.corners(3)
+theme.rule("#navhead", "box-shadow: inset 0 -3px var(--fill)")

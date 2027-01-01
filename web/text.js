@@ -18,7 +18,7 @@ function link(u, label) { return h('a', { href: u, target: '_blank', rel: 'noope
 const Rich = {
   /** ctx: {src, pics, irc} */
   show(text, ctx) { const o = []; for (const [i, part] of text.split(/```([\s\S]+?)```/).entries()) { if (i % 2) o.push(this.code(part)); else if (part) o.push(...this.blocks(part.replace(/^\n|\n$/g, ''), ctx)); } return o; },
-  code(s) { const m = /^(\w{1,20})\n([\s\S]*)$/.exec(s), t = (m ? m[2] : s).replace(/^\n|\n$/g, ''), rb = /^(rbis|rbiscript)$/i.test(m?.[1]); return h('div', { class: 'code' }, h('header', {}, h('span', {}, m?.[1] || 'code'), h('button', { type: 'button', onclick: () => copyText(t) }, 'Copy'), rb && h('button', { type: 'button', onclick: () => tellAll('openscript', t) }, 'Open as a script')), h('pre', { tabindex: '0' }, h('code', {}, t))); },
+  code(s) { const m = /^(\w{1,20})\n([\s\S]*)$/.exec(s), t = (m ? m[2] : s).replace(/^\n|\n$/g, ''), rb = /^(rbis|rbiscript)$/i.test(m?.[1]); return h('div', { class: 'code' }, h('header', {}, h('span', {}, m?.[1] || 'code'), h('button', { type: 'button', onclick: () => copyText(t) }, 'Copy'), rb && (/^\s*(theme|mood)\./m.test(t) ? h('button', { type: 'button', onclick: () => tellAll('trytheme', t) }, 'Try this theme') : h('button', { type: 'button', onclick: () => tellAll('openscript', t) }, 'Open as a script'))), h('pre', { tabindex: '0' }, h('code', {}, t))); },
   blocks(t, ctx) {
     if (ctx.irc) return [h('div', { class: 'p' }, this.irc(t, ctx))]; const o = []; let q = [], l = [];
     const flush = () => { if (q.length) { o.push(h('blockquote', {}, q.map((x, i) => [i ? h('br') : null, this.line(x, ctx)]))); q = []; } if (l.length) { o.push(h('ul', {}, l.map(x => h('li', {}, this.line(x, ctx))))); l = []; } };

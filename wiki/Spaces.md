@@ -23,6 +23,14 @@ Press someone's name to change their role. Everyone's app checks these rules for
 
 Type `@` for people, `#` for channels, `:` for emoji and `/` for commands. The up arrow changes your last message.
 
+## Threads
+
+Open a message's menu and press **Start a thread**. Busy ones are listed under the channels for three days.
+
+## Removing people
+
+Press their name, then **Remove from this space**. If you're the owner or an admin, the space's key changes at the same time and old invites stop working. You can also change it by itself in the space's settings.
+
 ## Emoji
 
 Add your own in the space's settings, up to 200. You can use them in any other space and with friends. GIFs move.
@@ -32,6 +40,12 @@ Add your own in the space's settings, up to 200. You can use them in any other s
 **Your nickname here**, in the space's settings, only counts in that space. Your picture (GIFs too), bio, colours and link are under **Settings, You**.
 
 The years badge comes from the date in your own account. There's no server to check it, and the badge says so.
+
+## Connections
+
+Under **Settings, You**, add your domain, GitHub, Bluesky, Steam, VRChat, Minecraft, Xbox, PlayStation, Epic, Roblox, itch.io, CurseForge, Spotify, Last.fm, YouTube, Twitch, Mastodon, TikTok, Instagram or Discord.
+
+Three can be proved. Put the code it gives you in your GitHub or Bluesky bio, or in a TXT record named `_edx-chat` on your domain. When somebody presses **Check**, their own app looks for it. The rest are only what you typed, and carry no tick.
 
 ## Leaving
 

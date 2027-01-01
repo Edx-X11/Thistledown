@@ -6,6 +6,8 @@ Spaces, calls and files straight between friends, and a full IRC client.
 - [Spaces](Spaces): channels, roles, emoji
 - [Friends and calls](Friends-and-Calls)
 - [IRC](IRC), and the Patch
+- [Rich presence](Rich-Presence): games, music and what you're making
+- [Themes](Themes) in RBIScript, and CSS
 - [Bots and scripts](Bots-and-Scripts) in RBIScript
 - [Privacy and security](Privacy-and-Security)
 - [How it works](How-It-Works)

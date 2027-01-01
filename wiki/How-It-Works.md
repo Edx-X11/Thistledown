@@ -23,4 +23,4 @@ A file is cut into pieces of 256 kB and named after the fingerprint of all of th
 
 ## The tests
 
-`tests/ui.py` runs two people with two copies of the program, `tests/more.py` runs three in the web version, and `tests/scripts.mjs` runs every RBIScript file that ships. `tests/fake` is a small IRC server and relay for them.
+`tests/ui.py` runs two people with two copies of the program, `tests/more.py` runs three in the web version, `tests/extra.py` has a pretend game and music player and removes somebody from a space, and `tests/scripts.mjs` runs every RBIScript file that ships. `tests/fake` is a small IRC server and relay for them.

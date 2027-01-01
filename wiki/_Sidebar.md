@@ -4,6 +4,8 @@
 - [Spaces](Spaces)
 - [Friends and calls](Friends-and-Calls)
 - [IRC](IRC)
+- [Rich presence](Rich-Presence)
+- [Themes](Themes)
 - [Bots and scripts](Bots-and-Scripts)
 - [Privacy and security](Privacy-and-Security)
 - [How it works](How-It-Works)
