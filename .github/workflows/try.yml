@@ -1,0 +1,13 @@
+name: Try IRC
+on: { push: { branches: [try-irc] } }
+permissions: { contents: read }
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - run: pip install -q --break-system-packages playwright && python3 -m playwright install --with-deps chromium >/dev/null 2>&1
+      - run: python3 try.py
