@@ -49,7 +49,7 @@ class Space {
     else if (e.k === 'react') { const name = oneLine(b.e, 40); if (!name) return; const o = this.reacts.get(b.of) || new Map(); this.reacts.set(b.of, o); const r = o.get(name) || { pic: null, who: new Map() }; o.set(name, r); r.pic ||= Files.goodPic(b.pic); const w = r.who.get(e.a); if (!w || w.t < e.t) r.who.set(e.a, { t: e.t, on: !!b.on }); }
   }
   picsIn(p) { const o = {}; if (p && typeof p === 'object') for (const [k, v] of Object.entries(p).slice(0, 12)) { const g = /^[\p{L}\p{N}_]{2,32}$/u.test(k) && Files.goodPic(v); if (g) o[k] = g; } return o; }
-  tidy(b) { return { name: oneLine(b.name, 32) || 'Someone', nick: oneLine(b.nick, 32), bio: manyLines(b.bio, 300), av: Files.goodPic(b.av), c1: colour(b.c1), c2: colour(b.c2), since: Number.isFinite(b.since) && b.since > 17e11 ? Math.min(b.since, Date.now()) : 0, say: oneLine(b.say, 80), link: /^https:\/\/[^\s]{3,120}$/.test(b.link || '') ? b.link : '', links: Connections.tidy(b.links) }; }
+  tidy(b) { return { name: oneLine(b.name, 32) || 'Someone', nick: oneLine(b.nick, 32), bio: manyLines(b.bio, 300), av: Files.goodPic(b.av), c1: colour(b.c1), c2: colour(b.c2), since: Number.isFinite(b.since) && b.since > 17e11 ? Math.min(b.since, Date.now()) : 0, say: oneLine(b.say, 80), link: /^https:\/\/[^\s]{3,120}$/.test(b.link || '') ? b.link : '', links: Connections.tidy(b.links), look: Cards.tidy(b.look) }; }
   /** Plays every rule-changing event in order and ignores the ones their author had no right to make. */
   judge() {
     const s = this.state = this.blank(); if (this.dm) return; const lv = p => p === this.d.owner ? OWNER : s.bans.has(p) ? -1 : s.roles.get(p) || 0;
@@ -120,7 +120,7 @@ class Space {
   pin(m, on) { return this.write('pin', m.c, { of: m.id, on }); }
   typing(c) { if (Date.now() - (this.typed || 0) < 4000) return; this.typed = Date.now(); this.mesh.say('type', { c }); }
   /** Your profile as this space should see it. Written only when something changed. */
-  async introduce() { const p = { name: Me.p.name, nick: this.d.nick || '', bio: Me.p.bio, av: Me.p.av || null, c1: Me.p.c1, c2: Me.p.c2, link: Me.p.link || '', links: Me.p.links || [], since: Me.since }, j = JSON.stringify(p), last = [...this.events.values()].filter(e => e.k === 'profile' && e.a === Me.pub).sort((a, b) => b.t - a.t)[0]; if (last?.b !== j) await this.write('profile', '', p); }
+  async introduce() { const p = { name: Me.p.name, nick: this.d.nick || '', bio: Me.p.bio, av: Me.p.av || null, c1: Me.p.c1, c2: Me.p.c2, link: Me.p.link || '', links: Me.p.links || [], look: Me.p.look || null, since: Me.since }, j = JSON.stringify(p), last = [...this.events.values()].filter(e => e.k === 'profile' && e.a === Me.pub).sort((a, b) => b.t - a.t)[0]; if (last?.b !== j) await this.write('profile', '', p); }
 
   // ---- with the others
   on(k, x, who, id, via) {

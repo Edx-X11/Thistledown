@@ -6,6 +6,7 @@
 - [IRC](IRC)
 - [Rich presence](Rich-Presence)
 - [Keeper](Keeper)
+- [Profile styles](Profile-Styles)
 - [Themes](Themes)
 - [Bots and scripts](Bots-and-Scripts)
 - [Privacy and security](Privacy-and-Security)

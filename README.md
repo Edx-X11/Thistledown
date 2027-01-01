@@ -16,6 +16,7 @@ Themed with <a href="https://github.com/Edx-X11/E_DX-Rose">E_DX Rose</a>, script
 - **IRC.** TLS, SASL, server history, typing, replies and reactions where the network has them, channel browsing, nick colours and mIRC formatting.
 - **Extras**, built in, that people add to other apps with mods: music controls, clean links, saved messages and reminders, word swaps, coloured code, zooming, and who joined a call read aloud.
 - **Rich presence.** What you're playing, hearing or making: by hand, from a script, or noticed by itself if you turn that on. Games that support Discord's rich presence work while Discord is closed. Spotify shows the song, a moving bar and a link. [How](wiki/Rich-Presence.md)
+- **Profile styles.** Design your own card in RBIScript and CSS. Others see it; it can't touch anything else. [How](wiki/Profile-Styles.md)
 - **Connections.** Your domain, GitHub, Steam, VRChat, Minecraft and more on your profile. Domains, GitHub and Bluesky can be proved.
 - **Threads**, so a side topic doesn't bury the channel.
 - **The Patch.** The same open rooms as people in Thistle and Thistle Mail.
