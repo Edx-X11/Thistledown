@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Edx-X11/EDX-Chat/internal/store"
+	"github.com/Edx-X11/Thistledown/internal/store"
 )
 
 // Any website can send requests to this address, so it has to turn strangers away.

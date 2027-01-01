@@ -45,7 +45,7 @@ The years badge comes from the date in your own account. There's no server to ch
 
 Under **Settings, You**, add your domain, GitHub, Bluesky, Steam, VRChat, Minecraft, Xbox, PlayStation, Epic, Roblox, itch.io, CurseForge, Spotify, Last.fm, YouTube, Twitch, Mastodon, TikTok, Instagram or Discord.
 
-Three can be proved. Put the code it gives you in your GitHub or Bluesky bio, or in a TXT record named `_edx-chat` on your domain. When somebody presses **Check**, their own app looks for it. The rest are only what you typed, and carry no tick.
+Three can be proved. Put the code it gives you in your GitHub or Bluesky bio, or in a TXT record named `_thistledown` on your domain. When somebody presses **Check**, their own app looks for it. The rest are only what you typed, and carry no tick.
 
 ## Leaving
 

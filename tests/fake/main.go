@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Edx-X11/EDX-Chat/internal/ws"
+	"github.com/Edx-X11/Thistledown/internal/ws"
 )
 
 var mu sync.Mutex

@@ -1,6 +1,6 @@
 # When something goes wrong
 
-**My friend doesn't show up.** You both need to be online with EDX Chat open. Look under **Settings, About**: if no relays are connected, something is blocking them, such as a school or work network.
+**My friend doesn't show up.** You both need to be online with Thistledown open. Look under **Settings, About**: if no relays are connected, something is blocking them, such as a school or work network.
 
 **I miss messages sent while I was away.** Somebody who has them needs to be online. [A keeper](Keeper) fixes that for the whole space.
 

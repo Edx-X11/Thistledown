@@ -12,7 +12,7 @@ TLS with checked certificates, SASL PLAIN, and these from IRCv3 where a server h
 
 IRC only carries text. Files and calls work in spaces and with friends. Links to pictures stay closed until you press **Show**, so nobody can learn your address by posting one.
 
-There's no bouncer: you're on IRC while EDX Chat is open. A bouncer such as soju or ZNC works as the server.
+There's no bouncer: you're on IRC while Thistledown is open. A bouncer such as soju or ZNC works as the server.
 
 The web version can't reach ordinary IRC servers, because browsers don't allow it. Servers with a WebSocket address work.
 

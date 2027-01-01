@@ -1,11 +1,11 @@
-"""Two people, two copies of EDX Chat, for real: python3 tests/ui.py [folder for pictures]
+"""Two people, two copies of Thistledown, for real: python3 tests/ui.py [folder for pictures]
 Everything goes over WebRTC between two browsers. The first half finds people over the local network only, the second
 through a relay with the local network off."""
 import json, os, shutil, struct, subprocess, sys, tempfile, time, zlib
 from playwright.sync_api import sync_playwright, expect
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); shots = sys.argv[1] if len(sys.argv) > 1 else None
-tmp = tempfile.mkdtemp(); exe, fake = tmp + '/edx-chat', tmp + '/fake'
-for o, p in ((exe, './cmd/edx-chat'), (fake, './tests/fake')): subprocess.run(['go', 'build', '-o', o, p], cwd=here, check=True)
+tmp = tempfile.mkdtemp(); exe, fake = tmp + '/thistledown', tmp + '/fake'
+for o, p in ((exe, './cmd/thistledown'), (fake, './tests/fake')): subprocess.run(['go', 'build', '-o', o, p], cwd=here, check=True)
 IRC, RELAY = '16667', '17777'; procs = [subprocess.Popen([fake, IRC, RELAY])]; bad = []
 def app(name):
     p = subprocess.Popen([exe, '--serve', '--folder', f'{tmp}/{name}'], stdout=subprocess.PIPE, text=True, env={**os.environ, 'DBUS_SESSION_BUS_ADDRESS': ''}); procs.append(p); return p.stdout.readline().strip()
@@ -39,7 +39,7 @@ try:
             p.evaluate("Settings.v.relays = ['ws://127.0.0.1:9'], Relays.start(Settings.relays)")
         A.evaluate("async () => { Object.assign(Me.p, { bio: 'Hillwalker. Makes **voxel** things.', c1: '#c46b78', c2: '#3b2160', say: 'Building a world' }); Me.since = Date.now() - 2.3 * 365.25 * 864e5; await Me.save(); UI.all(); }")
         A.get_by_role('button', name='Add a space, friend or network').first.click(); A.get_by_role('button', name='Make a space').last.click(); A.get_by_placeholder('The Krusty Crew').fill('Highland Crew'); A.get_by_role('button', name='Make it').click(); expect(A.locator('.copybox code')).to_be_visible(timeout=15000); inv = A.locator('.copybox code').inner_text(); shot(A, 'invite'); A.keyboard.press('Escape')
-        ok('the invite is a link', lambda: inv.startswith('edxchat:join/'))
+        ok('the invite is a link', lambda: inv.startswith('thistledown:join/'))
         send = lambda p, t: (p.locator('#text').fill(t), p.keyboard.press('Enter')); send(A, 'Written before **anyone** else was here')
         B.evaluate("u => tellAll('link', u)", inv); B.get_by_role('button', name='Join', exact=True).click()
         ok('B catches up with what was said before', lambda: expect(B.locator('.msg b', has_text='anyone')).to_be_visible(timeout=40000))

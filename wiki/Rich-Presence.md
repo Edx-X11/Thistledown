@@ -8,17 +8,17 @@ Choose Playing, Listening, Watching, Working in or Streaming, and say what. You 
 
 ## By itself
 
-All of these are off until you turn them on, and need the EDX Chat program, not the web version.
+All of these are off until you turn them on, and need the Thistledown program, not the web version.
 
 | | What it does |
 |---|---|
-| **Games with rich presence** | Listens where Discord would. Games and mods that tell Discord what you're doing tell EDX Chat instead |
+| **Games with rich presence** | Listens where Discord would. Games and mods that tell Discord what you're doing tell Thistledown instead |
 | **Games and apps I open** | Looks for about 30 it knows, such as VRChat, Minecraft, Unity and Blender, and any you add |
 | **Music** | Linux: most players, through `playerctl`. Mac: Spotify and Music. Windows: Spotify, the song and artist only |
 
 With Spotify you get the song, artist, a moving bar and a link. The cover shows too where Spotify gives it.
 
-**If Discord is open**, games talk to it and not to EDX Chat. Close Discord first, then start the game.
+**If Discord is open**, games talk to it and not to Thistledown. Close Discord first, then start the game.
 
 **If a game has the wrong name**, open **Your own programs and names** while it's running and type the right one. Games only send a number, and looking it up would mean asking Discord.
 
@@ -26,7 +26,7 @@ With Spotify you get the song, artist, a moving bar and a link. The cover shows 
 
 ## From your own game
 
-Anything that can talk to Discord's rich presence works, with no changes. Add `"name"` to the activity and EDX Chat uses it as the game's name.
+Anything that can talk to Discord's rich presence works, with no changes. Add `"name"` to the activity and Thistledown uses it as the game's name.
 
 From a script:
 

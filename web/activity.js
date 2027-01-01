@@ -1,5 +1,5 @@
 /* Rich presence: what you're playing, hearing or making. You can write it yourself, a script can, or, if you turn it on,
-   the EDX Chat program notices it. Nothing is noticed or shared until you ask for it. (MIT) */
+   the Thistledown program notices it. Nothing is noticed or shared until you ask for it. (MIT) */
 'use strict';
 const ACTS = { play: 'Playing', listen: 'Listening to', watch: 'Watching', build: 'Working in', stream: 'Streaming' };
 // What to look for, in order of interest. java~x means a Java program with x in its command line

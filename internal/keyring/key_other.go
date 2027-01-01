@@ -19,10 +19,10 @@ func note(dir string) string { return filepath.Join(dir, "key-is-in-keyring") }
 
 func load(dir string) ([]byte, bool, error) {
 	_, was := os.Stat(note(dir))
-	out, err := exec.Command("secret-tool", "lookup", "app", "xyz.etworks.chat", "folder", dir).Output()
+	out, err := exec.Command("secret-tool", "lookup", "app", "xyz.etworks.thistledown", "folder", dir).Output()
 	if err != nil || len(bytes.TrimSpace(out)) == 0 {
 		if was == nil {
-			return nil, false, errors.New("the desktop's keyring is locked or missing, so your chats can't be unlocked. Unlock it, then open EDX Chat again")
+			return nil, false, errors.New("the desktop's keyring is locked or missing, so your chats can't be unlocked. Unlock it, then open Thistledown again")
 		}
 		return nil, false, nil
 	}
@@ -33,7 +33,7 @@ func save(dir string, k []byte) error {
 	if os.Getenv("DBUS_SESSION_BUS_ADDRESS") == "" {
 		return errors.New("no desktop session")
 	}
-	c := exec.Command("secret-tool", "store", "--label=EDX Chat", "app", "xyz.etworks.chat", "folder", dir)
+	c := exec.Command("secret-tool", "store", "--label=Thistledown", "app", "xyz.etworks.thistledown", "folder", dir)
 	c.Stdin = strings.NewReader(hex.EncodeToString(k))
 	if err := c.Run(); err != nil {
 		return err

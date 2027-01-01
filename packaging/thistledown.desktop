@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=EDX IRC & Chat
+Name=Thistledown
 Comment=Spaces, calls and files straight between friends, and IRC
-Exec=edx-chat %u
-Icon=edx-chat
+Exec=thistledown %u
+Icon=thistledown
 Categories=Network;Chat;IRCClient;InstantMessaging;
-MimeType=x-scheme-handler/edxchat;
+MimeType=x-scheme-handler/thistledown;

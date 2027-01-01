@@ -275,7 +275,7 @@ func (g *Games) talk(c io.ReadWriteCloser) {
 			}
 			json.Unmarshal(b, &h)
 			app = h.ID
-			if frame(c, 1, map[string]any{"cmd": "DISPATCH", "evt": "READY", "nonce": nil, "data": map[string]any{"v": 1, "config": map[string]string{"cdn_host": "cdn.discordapp.com", "api_endpoint": "//discord.com/api", "environment": "production"}, "user": map[string]any{"id": "0", "username": "edx-chat", "discriminator": "0", "global_name": "EDX Chat", "avatar": nil, "bot": false, "flags": 0}}}) != nil {
+			if frame(c, 1, map[string]any{"cmd": "DISPATCH", "evt": "READY", "nonce": nil, "data": map[string]any{"v": 1, "config": map[string]string{"cdn_host": "cdn.discordapp.com", "api_endpoint": "//discord.com/api", "environment": "production"}, "user": map[string]any{"id": "0", "username": "thistledown", "discriminator": "0", "global_name": "Thistledown", "avatar": nil, "bot": false, "flags": 0}}}) != nil {
 				return
 			}
 			continue

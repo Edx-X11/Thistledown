@@ -1,4 +1,4 @@
-**[EDX IRC & Chat](Home)**
+**[Thistledown](Home)**
 
 - [Getting started](Getting-Started)
 - [Spaces](Spaces)

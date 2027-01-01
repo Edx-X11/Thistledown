@@ -24,7 +24,7 @@ const Rich = {
     const flush = () => { if (q.length) { o.push(h('blockquote', {}, q.map((x, i) => [i ? h('br') : null, this.line(x, ctx)]))); q = []; } if (l.length) { o.push(h('ul', {}, l.map(x => h('li', {}, this.line(x, ctx))))); l = []; } };
     for (const x of t.split('\n')) { let m; if (m = /^> ?(.*)$/.exec(x)) { if (l.length) flush(); q.push(m[1]); } else if (m = /^[-*] (.+)$/.exec(x)) { if (q.length) flush(); l.push(m[1]); } else { flush(); o.push((m = /^(#{1,3}) (.+)$/.exec(x)) ? h('div', { class: 'h h' + m[1].length }, this.line(m[2], ctx)) : h('div', { class: 'p' }, x ? this.line(x, ctx) : h('br'))); } } flush(); return o;
   },
-  RULE: /(`+)(.+?)\1|\*\*(?=\S)(.+?)\*\*|__(?=\S)(.+?)__|\*(?=[^\s*])(.+?)\*|\b_(?=\S)(.+?)_\b|~~(?=\S)(.+?)~~|\|\|(.+?)\|\||(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]'])|(edxchat:(?:\/\/)?(?:join|friend)\/[^\s<>"]+)|:([\p{L}\p{N}_]{2,32}):|(@[\p{L}\p{N}_\-[\]\\^{}|]+)|(#[\p{L}\p{N}_-]{1,40})/u,
+  RULE: /(`+)(.+?)\1|\*\*(?=\S)(.+?)\*\*|__(?=\S)(.+?)__|\*(?=[^\s*])(.+?)\*|\b_(?=\S)(.+?)_\b|~~(?=\S)(.+?)~~|\|\|(.+?)\|\||(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]'])|(thistledown:(?:\/\/)?(?:join|friend)\/[^\s<>"]+)|:([\p{L}\p{N}_]{2,32}):|(@[\p{L}\p{N}_\-[\]\\^{}|]+)|(#[\p{L}\p{N}_-]{1,40})/u,
   line(t, ctx, n = 0) {
     const o = []; while (t) { const m = n < 8 && this.RULE.exec(t); if (!m) { o.push(t); break; } if (m.index) o.push(t.slice(0, m.index)); const go = x => this.line(x, ctx, n + 1); t = t.slice(m.index + m[0].length);
       if (m[2]) o.push(h('code', {}, m[2])); else if (m[3]) o.push(h('b', {}, go(m[3]))); else if (m[4]) o.push(h('u', {}, go(m[4]))); else if (m[5] || m[6]) o.push(h('i', {}, go(m[5] || m[6]))); else if (m[7]) o.push(h('s', {}, go(m[7])));

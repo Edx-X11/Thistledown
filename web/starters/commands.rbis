@@ -1,5 +1,5 @@
 // @name         Built-in commands
-// @description  The everyday commands that come with EDX Chat. Type / to see them.
+// @description  The everyday commands that come with Thistledown. Type / to see them.
 
 chat.command("roll", "Roll dice, such as 2d6") { |args|
     let parts = (args == "" ? "1d6" : args).lower().split("d")

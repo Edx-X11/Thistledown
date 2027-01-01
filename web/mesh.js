@@ -1,6 +1,6 @@
 /* Finding people and staying connected, with no server of ours. (MIT)
    Everyone in a group knows its secret. Sealed notes signed by their sender go out over public Nostr relays and, with
-   the EDX Chat program, over the local network. They're only used to set up direct WebRTC connections, and to carry
+   the Thistledown program, over the local network. They're only used to set up direct WebRTC connections, and to carry
    text for people whose networks won't allow one. Files, voice and video only ever go directly. */
 'use strict';
 const Relays = (() => {
@@ -23,7 +23,7 @@ const Relays = (() => {
 /** A sealed line for one secret, over relays and the local network at once. */
 class Line {
   constructor(secret, heard) { this.secret = secret; this.heard = heard; }
-  async start() { this.tag = hex(await sha('edx-chat-tag:' + this.secret)).slice(0, 40); this.key = await aesKey(await sha('edx-chat-seal:' + this.secret)); if (this.off) return; const f = via => async d => { let t; try { t = await unseal(this.key, d); } catch { return; } this.heard(t, via); }; Relays.tag(this.tag, f('relay')); if (Settings.lan) Core.tag(this.tag, f('lan')); }
+  async start() { this.tag = hex(await sha('thistledown-tag:' + this.secret)).slice(0, 40); this.key = await aesKey(await sha('thistledown-seal:' + this.secret)); if (this.off) return; const f = via => async d => { let t; try { t = await unseal(this.key, d); } catch { return; } this.heard(t, via); }; Relays.tag(this.tag, f('relay')); if (Settings.lan) Core.tag(this.tag, f('lan')); }
   stop() { this.off = true; if (this.tag) { Relays.tag(this.tag, null); Core.tag(this.tag, null); } }
   async say(text) { if (!this.key || this.off) return 0; const d = await seal(this.key, text); let n = 0; if (Settings.lan && d.length < 58000 && Core.say({ op: 'lan.say', tag: this.tag, data: d })) n++; if (d.length < 60000) n += await Relays.say(this.tag, d).catch(() => 0); return n; }
 }

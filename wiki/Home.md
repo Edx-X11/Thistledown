@@ -1,6 +1,10 @@
-# EDX IRC & Chat
+# Thistledown
 
 Spaces, calls and files straight between friends, and a full IRC client.
+
+Thistledown is the fluff that carries a thistle's seeds on the wind. Your messages travel the same way, straight to your friends' devices whenever they can connect.
+
+**[Open it in your browser](https://edx-x11.github.io/Thistledown/app/)** or **[download it](https://github.com/Edx-X11/Thistledown/releases/latest)**
 
 - [Getting started](Getting-Started)
 - [Spaces](Spaces): channels, roles, emoji

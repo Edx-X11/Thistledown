@@ -32,7 +32,7 @@ func Open(dir string, key []byte) (*Store, error) {
 		return nil, errors.New("the storage key should be 32 bytes")
 	}
 	sub := func(use string) []byte { m := hmac.New(sha256.New, key); m.Write([]byte(use)); return m.Sum(nil) }
-	b, err := aes.NewCipher(sub("edx-chat data"))
+	b, err := aes.NewCipher(sub("thistledown data"))
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +45,7 @@ func Open(dir string, key []byte) (*Store, error) {
 			return nil, err
 		}
 	}
-	return &Store{dir: dir, key: sub("edx-chat names"), aead: a}, nil
+	return &Store{dir: dir, key: sub("thistledown names"), aead: a}, nil
 }
 
 // Files (names starting "files/") are checked piece by piece when they arrive, so they are not flushed one at a time.

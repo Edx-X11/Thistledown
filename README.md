@@ -1,9 +1,14 @@
-<p align="center"><img src="docs/icon.png" alt="EDX IRC &amp; Chat icon" width="96"></p>
+<p align="center"><img src="docs/icon.png" alt="Thistledown icon" width="96"></p>
 
-<h1 align="center">EDX IRC & Chat</h1>
+<h1 align="center">Thistledown</h1>
 
-<p align="center"><b>Spaces, calls and files that go straight between friends. IRC lives here too.</b><br>
+<p align="center"><b>Straight to your friends.</b><br>
+Spaces, calls and files that go straight between friends. IRC lives here too.<br>
 Themed with <a href="https://github.com/Edx-X11/E_DX-Rose">E_DX Rose</a>, scripted in <a href="https://script.etworks.xyz/">RBIScript</a>, with the Patch from <a href="https://github.com/Edx-X11/Thistle">Thistle</a>.</p>
+
+<p align="center"><a href="https://edx-x11.github.io/Thistledown/app/">Open it in your browser</a> · <a href="https://github.com/Edx-X11/Thistledown/releases/latest">Downloads</a> · <a href="https://github.com/Edx-X11/Thistledown/wiki">Guide</a></p>
+
+Thistledown is the fluff that carries a thistle's seeds from place to place on the wind. Your messages travel the same way, straight from your device to your friends' whenever the two can connect.
 
 <p align="center"><img src="docs/space.png" alt="A space with channels, a picture, a shared file and a dice bot" width="820"></p>
 
@@ -63,10 +68,10 @@ The tests run on Linux with Chromium. [What has been tried where](wiki/Getting-S
 You need [Go](https://go.dev/) 1.24 or newer. There are no other dependencies.
 
 ```sh
-go build ./cmd/edx-chat && ./edx-chat
+go build ./cmd/thistledown && ./thistledown
 ```
 
-`tools/build.sh` makes every download and `tools/site.sh` the web version. To try it with yourself, open a second person with `./edx-chat --folder /tmp/someone-else`.
+`tools/build.sh` makes every download and `tools/site.sh` the web version. To try it with yourself, open a second person with `./thistledown --folder /tmp/someone-else`.
 
 ## How it's put together
 

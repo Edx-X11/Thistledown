@@ -1,13 +1,13 @@
-/* Where things are kept. With the EDX Chat program running, that's its encrypted folder; on a plain web page it's the
+/* Where things are kept. With the Thistledown program running, that's its encrypted folder; on a plain web page it's the
    browser's own storage. Everything above this file works the same with either. (MIT) */
 'use strict';
 const Store = (() => {
   let core = false, info = { version: 'web', platform: 'web', key: 'browser' }, db = null, link = '', stay = null;
-  const post = async (name, body = {}) => { let r; try { r = await fetch('api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); } catch { throw new Error('EDX Chat has stopped. Close this window and open it again.'); } const j = await r.json().catch(() => null); if (!r.ok) throw new Error(j?.error || 'Something went wrong.'); return j; };
-  const idb = (store, mode, f) => new Promise((ok, no) => { const t = db.transaction(store, mode), q = f(t.objectStore(store)); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(new Error(t.error?.name === 'QuotaExceededError' ? 'This browser has no room left for EDX Chat.' : 'The browser couldn\'t save that.')); });
+  const post = async (name, body = {}) => { let r; try { r = await fetch('api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); } catch { throw new Error('Thistledown has stopped. Close this window and open it again.'); } const j = await r.json().catch(() => null); if (!r.ok) throw new Error(j?.error || 'Something went wrong.'); return j; };
+  const idb = (store, mode, f) => new Promise((ok, no) => { const t = db.transaction(store, mode), q = f(t.objectStore(store)); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(new Error(t.error?.name === 'QuotaExceededError' ? 'This browser has no room left for Thistledown.' : 'The browser couldn\'t save that.')); });
   async function open() {
     if (document.querySelector('meta[name=edx-core]')?.content !== 'no') try { const s = await post('start'); if (s?.info) { core = true; info = s.info; link = s.link; stay = s.stay; } } catch {}
-    if (!core) { db = await new Promise((ok, no) => { const q = indexedDB.open('edx-chat', 1); q.onupgradeneeded = () => { q.result.createObjectStore('kv'); q.result.createObjectStore('blobs'); q.result.createObjectStore('logs', { autoIncrement: true }).createIndex('key', 'key'); }; q.onsuccess = () => ok(q.result); q.onerror = () => no(new Error('This browser won\'t let EDX Chat save anything. Private windows often do that.')); }); navigator.storage?.persist?.().catch(() => {}); }
+    if (!core) { db = await new Promise((ok, no) => { const q = indexedDB.open('thistledown', 1); q.onupgradeneeded = () => { q.result.createObjectStore('kv'); q.result.createObjectStore('blobs'); q.result.createObjectStore('logs', { autoIncrement: true }).createIndex('key', 'key'); }; q.onsuccess = () => ok(q.result); q.onerror = () => no(new Error('This browser won\'t let Thistledown save anything. Private windows often do that.')); }); navigator.storage?.persist?.().catch(() => {}); }
   }
   const load = async (key, or) => (core ? await post('load', { key }) : await idb('kv', 'readonly', s => s.get(key))) ?? or;
   const save = (key, value) => core ? post('save', { key, value }) : idb('kv', 'readwrite', s => s.put(JSON.parse(JSON.stringify(value)), key));
@@ -23,7 +23,7 @@ const Store = (() => {
   return { open, load, save, log: async k => { await flush(); return log(k); }, add, forget: async k => { waiting.delete(k); await flush(); return forget(k); }, flush, piece, post, get core() { return core; }, get info() { return info; }, get link() { return link; }, get stay() { return stay; } };
 })();
 
-/** The line to the EDX Chat program: IRC connections and the local network. Silent on a plain web page. */
+/** The line to the Thistledown program: IRC connections and the local network. Silent on a plain web page. */
 const Core = (() => {
   let ws = null, tries = 0; const pipes = new Map(), tags = new Map();
   const say = m => { if (ws?.readyState === 1) { ws.send(JSON.stringify(m)); return true; } return false; };
@@ -32,7 +32,7 @@ const Core = (() => {
     if (!Store.core) return; ws = new WebSocket(new URL('ws', location.href).href.replace(/^http/, 'ws'));
     ws.onopen = () => { tries = 0; listen(); tellAll('core', true); };
     ws.onmessage = e => { const m = JSON.parse(e.data); if (m.op === 'lan.heard') tags.get(m.tag)?.(m.data); else if (m.op === 'link') tellAll('link', m.data); else if (m.op === 'server') Servers.heard(m.id, m.data); else if (m.op === 'activity') Activity.heard(m.id, m.data || ''); else pipes.get(m.id)?.(m); };
-    ws.onclose = () => { for (const f of [...pipes.values()]) f({ op: 'irc.closed', error: 'EDX Chat stopped for a moment.' }); tellAll('core', false); setTimeout(start, Math.min(15000, 500 * 2 ** tries++)); };
+    ws.onclose = () => { for (const f of [...pipes.values()]) f({ op: 'irc.closed', error: 'Thistledown stopped for a moment.' }); tellAll('core', false); setTimeout(start, Math.min(15000, 500 * 2 ** tries++)); };
   }
   return { start, say, tag: (t, f) => { f ? tags.set(t, f) : tags.delete(t); listen(); }, pipe: (id, f) => f ? pipes.set(id, f) : pipes.delete(id), get up() { return ws?.readyState === 1; } };
 })();

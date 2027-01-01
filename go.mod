@@ -1,3 +1,3 @@
-module github.com/Edx-X11/EDX-Chat
+module github.com/Edx-X11/Thistledown
 
 go 1.24

@@ -13,7 +13,7 @@
 
 ## Where the numbers come from
 
-The app of the person who added the server looks each minute and passes the numbers on. So they show while that person has EDX Chat open on a computer, and the server never sees anybody else.
+The app of the person who added the server looks each minute and passes the numbers on. So they show while that person has Thistledown open on a computer, and the server never sees anybody else.
 
 **Look from here** asks from your own device, and shows the ping, version and message. The server sees your IP address then. Your device only follows other people's servers to addresses on the internet, never to something inside your own network.
 

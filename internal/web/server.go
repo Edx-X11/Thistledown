@@ -19,9 +19,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Edx-X11/EDX-Chat/internal/store"
-	"github.com/Edx-X11/EDX-Chat/internal/ws"
-	pages "github.com/Edx-X11/EDX-Chat/web"
+	"github.com/Edx-X11/Thistledown/internal/store"
+	"github.com/Edx-X11/Thistledown/internal/ws"
+	pages "github.com/Edx-X11/Thistledown/web"
 )
 
 type Info struct {
@@ -101,7 +101,7 @@ func (s *Server) heard(tag, data string) {
 	}
 }
 
-// Link hands an edxchat: link to the window, now or when it opens.
+// Link hands a thistledown: link to the window, now or when it opens.
 func (s *Server) Link(u string) {
 	s.mu.Lock()
 	n := len(s.pages)
@@ -119,7 +119,7 @@ const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-
 
 func (s *Server) cookie() string {
 	_, port, _ := strings.Cut(s.host, ":")
-	return "edx_chat_" + port
+	return "thistledown_" + port
 }
 
 func same(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
@@ -135,12 +135,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cross-Origin-Resource-Policy", "same-origin")
 	h.Set("Cache-Control", "no-store")
 	if r.Host != s.host { // a website whose name was pointed at this computer
-		http.Error(w, "This is EDX Chat, and it only answers to itself.", http.StatusForbidden)
+		http.Error(w, "This is Thistledown, and it only answers to itself.", http.StatusForbidden)
 		return
 	}
 	if k := r.URL.Query().Get("k"); r.URL.Path == "/" && k != "" {
 		if !same(k, s.Token) {
-			http.Error(w, "That link has expired. Open EDX Chat again.", http.StatusForbidden)
+			http.Error(w, "That link has expired. Open Thistledown again.", http.StatusForbidden)
 			return
 		}
 		http.SetCookie(w, &http.Cookie{Name: s.cookie(), Value: s.Token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
@@ -149,7 +149,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := r.Cookie(s.cookie())
 	if !(err == nil && same(c.Value, s.Token)) && !same(r.Header.Get("Authorization"), "Bearer "+s.Token) {
-		http.Error(w, "Open this from EDX Chat itself.", http.StatusForbidden)
+		http.Error(w, "Open this from Thistledown itself.", http.StatusForbidden)
 		return
 	}
 	if o := r.Header.Get("Origin"); o != "" && o != "http://"+s.host {

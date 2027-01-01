@@ -26,7 +26,7 @@ const Me = {
   /** A short fingerprint two people can read to each other. */
   async print(pub) { let f = this.fps.get(pub); if (!f) { f = hex(await sha(unb64(pub))).slice(0, 24).replace(/(.{4})(?=.)/g, '$1 '); this.fps.set(pub, f); } return f; },
   /** The secret only the two of you can work out (ECDH). Neither side has to send it. */
-  async with(pub) { const k = await sub.importKey('raw', unb64(pub), { name: 'ECDH', namedCurve: 'P-256' }, false, []), bits = new Uint8Array(await sub.deriveBits({ name: 'ECDH', public: k }, this.dh, 256)), two = [this.pub, pub].sort().join(); return hex(await sha(new Uint8Array([...bits, ...te.encode('edx-chat-dm:' + two)]))); },
+  async with(pub) { const k = await sub.importKey('raw', unb64(pub), { name: 'ECDH', namedCurve: 'P-256' }, false, []), bits = new Uint8Array(await sub.deriveBits({ name: 'ECDH', public: k }, this.dh, 256)), two = [this.pub, pub].sort().join(); return hex(await sha(new Uint8Array([...bits, ...te.encode('thistledown-dm:' + two)]))); },
 };
 
 /* A backup: everything about you in one file, locked with a password (PBKDF2, 600,000 rounds, then AES-256-GCM). */
@@ -34,6 +34,6 @@ const Backup = {
   ROUNDS: 600000,
   async key(pw, salt, rounds) { return sub.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, await sub.importKey('raw', te.encode(pw.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); },
   KEYS: ['me', 'spaces', 'friends', 'networks', 'settings', 'scripts', 'patch', 'gifs'],
-  async make(pw) { if (pw.length < 10) throw new Error('Use at least 10 characters. A few random words work well.'); const d = {}; for (const k of this.KEYS) d[k] = await Store.load(k, null); const salt = rnd(16); return JSON.stringify({ app: 'edx-chat', v: 1, rounds: this.ROUNDS, salt: b64(salt), box: await seal(await this.key(pw, salt, this.ROUNDS), JSON.stringify(d)) }); },
-  async use(text, pw) { let a; try { a = JSON.parse(text); } catch {} if (a?.app !== 'edx-chat' || a.v !== 1 || !(a.rounds >= 100000 && a.rounds <= 5e6)) throw new Error("That isn't an EDX Chat backup."); let d; try { d = JSON.parse(await unseal(await this.key(pw, unb64(a.salt), a.rounds), a.box)); } catch { throw new Error('That password is wrong, or the file is damaged.'); } for (const k of this.KEYS) if (d[k] != null) await Store.save(k, d[k]); },
+  async make(pw) { if (pw.length < 10) throw new Error('Use at least 10 characters. A few random words work well.'); const d = {}; for (const k of this.KEYS) d[k] = await Store.load(k, null); const salt = rnd(16); return JSON.stringify({ app: 'thistledown', v: 1, rounds: this.ROUNDS, salt: b64(salt), box: await seal(await this.key(pw, salt, this.ROUNDS), JSON.stringify(d)) }); },
+  async use(text, pw) { let a; try { a = JSON.parse(text); } catch {} if (a?.app !== 'thistledown' || a.v !== 1 || !(a.rounds >= 100000 && a.rounds <= 5e6)) throw new Error("That isn't a Thistledown backup."); let d; try { d = JSON.parse(await unseal(await this.key(pw, unb64(a.salt), a.rounds), a.box)); } catch { throw new Error('That password is wrong, or the file is damaged.'); } for (const k of this.KEYS) if (d[k] != null) await Store.save(k, d[k]); },
 };

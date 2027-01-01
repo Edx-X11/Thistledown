@@ -1,4 +1,4 @@
-// EDX IRC & Chat for computers. It serves the app to this device only and opens it in a window.
+// Thistledown for computers. It serves the app to this device only and opens it in a window.
 package main
 
 import (
@@ -14,23 +14,23 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Edx-X11/EDX-Chat/internal/keyring"
-	"github.com/Edx-X11/EDX-Chat/internal/store"
-	"github.com/Edx-X11/EDX-Chat/internal/web"
+	"github.com/Edx-X11/Thistledown/internal/keyring"
+	"github.com/Edx-X11/Thistledown/internal/store"
+	"github.com/Edx-X11/Thistledown/internal/web"
 )
 
 var version = "dev"
 
-const help = `EDX IRC & Chat %s
+const help = `Thistledown %s
 
-  edx-chat                open the app
-  edx-chat --tab          open it as an ordinary browser tab
-  edx-chat --serve        don't open anything, just print its address
-  edx-chat --folder X     keep everything in folder X (another folder is another person)
-  edx-chat --stay edxchat:join/...   stay on with no window, and hold a space's messages and files for everyone.
+  thistledown                open the app
+  thistledown --tab          open it as an ordinary browser tab
+  thistledown --serve        don't open anything, just print its address
+  thistledown --folder X     keep everything in folder X (another folder is another person)
+  thistledown --stay thistledown:join/...   stay on with no window, and hold a space's messages and files for everyone.
                           --name X calls it something other than Keeper. Needs Chrome, Chromium, Edge or Brave
-  edx-chat edxchat:...    open an invite or a friend code
-  edx-chat --version
+  thistledown thistledown:...    open an invite or a friend code
+  thistledown --version
 `
 
 type running struct {
@@ -39,14 +39,14 @@ type running struct {
 }
 
 func folder() (string, error) {
-	if d := os.Getenv("EDX_CHAT_FOLDER"); d != "" {
+	if d := os.Getenv("THISTLEDOWN_FOLDER"); d != "" {
 		return filepath.Abs(d)
 	}
 	d, err := os.UserConfigDir()
-	return filepath.Join(d, "EDX Chat"), err
+	return filepath.Join(d, "Thistledown"), err
 }
 
-// tell passes a command to the EDX Chat that's already open for this folder.
+// tell passes a command to the Thistledown that's already open for this folder.
 func tell(dir, cmd string, body any) error {
 	b, err := os.ReadFile(filepath.Join(dir, "running.json"))
 	if err != nil {
@@ -96,7 +96,7 @@ func run(args []string) error {
 			i++
 			name = args[i]
 		case a == "--version":
-			fmt.Println("EDX IRC & Chat " + version)
+			fmt.Println("Thistledown " + version)
 			return nil
 		case a == "--help" || a == "-h":
 			fmt.Printf(help, version)
@@ -104,17 +104,17 @@ func run(args []string) error {
 		case a == "--folder" && i+1 < len(args):
 			i++
 			dir, err = filepath.Abs(args[i])
-		case strings.HasPrefix(strings.ToLower(a), "edxchat:"):
+		case strings.HasPrefix(strings.ToLower(a), "thistledown:"):
 			link = a
 		case strings.HasPrefix(a, "-psn_"): // Finder adds this on some Macs
 		default:
-			return fmt.Errorf("%q isn't something EDX Chat knows. Try --help", a)
+			return fmt.Errorf("%q isn't something Thistledown knows. Try --help", a)
 		}
 	}
 	if err != nil {
 		return err
 	}
-	if stay && os.Getenv("EDX_CHAT_FOLDER") == "" && !slices.Contains(args, "--folder") {
+	if stay && os.Getenv("THISTLEDOWN_FOLDER") == "" && !slices.Contains(args, "--folder") {
 		dir += " Keeper" // never by accident the same person as the one at the window
 	}
 	if link != "" && tell(dir, "link", map[string]string{"url": link}) == nil {

@@ -1,4 +1,4 @@
-/* RBIScript in EDX Chat: your own commands, bots for your spaces, and moods. (MIT)
+/* RBIScript in Thistledown: your own commands, bots for your spaces, and moods. (MIT)
    The language is Thistle's own copy. A script reaches only what's listed here: it can't read files, see your keys or
    use the network, except to ask for the weather. Bots run on your device, and every message says whose bot it is. */
 'use strict';

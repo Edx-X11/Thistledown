@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Edx-X11/EDX-Chat/internal/ws"
+	"github.com/Edx-X11/Thistledown/internal/ws"
 )
 
 // note is one message between the page and this program, in either direction.
