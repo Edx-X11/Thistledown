@@ -14,7 +14,9 @@ IRC only carries text. Files and calls work in spaces and with friends. Links to
 
 There's no bouncer: you're on IRC while Thistledown is open. A bouncer such as soju or ZNC works as the server.
 
-The web version can't reach ordinary IRC servers, because browsers don't allow it. Servers with a WebSocket address work.
+**The web version can't reach Libera.Chat or most other networks**, because browsers don't let a web page open an ordinary IRC connection. Use Thistledown for Windows, Mac or Linux. On a phone, [Libera's own web chat](https://web.libera.chat/gamja/) works. Servers with a WebSocket address, which starts with `wss://`, work in the web version too.
+
+EFnet's servers sign their own certificates, so the connection is encrypted but nobody can prove which server you reached. Don't send a password there that you use elsewhere.
 
 ## The Patch
 

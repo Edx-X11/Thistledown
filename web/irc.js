@@ -1,7 +1,8 @@
 /* A full IRC client: RFC 1459/2812 with the modern IRCv3 parts where a server has them. The Thistledown program carries the
    lines over TLS; on a plain web page, servers that speak WebSocket work. (MIT) */
 'use strict';
-const IRC_NETS = [['Libera.Chat', 'irc.libera.chat', 6697, true, '#libera, #archlinux, #linux'], ['OFTC', 'irc.oftc.net', 6697, true, '#debian'], ['hackint', 'irc.hackint.org', 6697, true, ''], ['EFnet', 'irc.efnet.org', 6697, true, ''], ['Rizon', 'irc.rizon.net', 6697, true, ''], ['Snoonet', 'irc.snoonet.org', 6697, true, ''], ['DALnet', 'irc.dal.net', 6697, true, ''], ['QuakeNet', 'irc.quakenet.org', 6667, false, '']];
+// name, address, port, TLS, channels to suggest, and whether its certificates can't be checked (EFnet's servers sign their own)
+const IRC_NETS = [['Libera.Chat', 'irc.libera.chat', 6697, true, '#libera, #archlinux, #linux'], ['OFTC', 'irc.oftc.net', 6697, true, '#debian'], ['hackint', 'irc.hackint.org', 6697, true, ''], ['EFnet', 'irc.efnet.org', 6697, true, '', true], ['Rizon', 'irc.rizon.net', 6697, true, ''], ['Snoonet', 'irc.snoonet.org', 6697, true, ''], ['DALnet', 'irc.dal.net', 6697, true, ''], ['QuakeNet', 'irc.quakenet.org', 6667, false, '']];
 const IRC_CAPS = ['message-tags', 'server-time', 'echo-message', 'batch', 'multi-prefix', 'away-notify', 'account-notify', 'extended-join', 'account-tag', 'chghost', 'setname', 'invite-notify', 'cap-notify', 'userhost-in-names', 'draft/chathistory', 'sasl'];
 /** Splits a line into its tags, source, command and parameters. */
 function ircParse(l) {
@@ -27,10 +28,10 @@ class Irc {
 
   // ---- the connection
   connect() {
-    clearTimeout(this.again); this.quit = false; this.pipe?.close(); this.reset(); const d = this.d, id = this.id + '.' + Date.now(); this.say('*', `Connecting to ${d.ws || d.host + ':' + d.port}${d.ws || d.tls ? '' : ' (not encrypted)'}`); this.set('Connecting');
+    clearTimeout(this.again); this.quit = false; this.pipe?.close(); this.reset(); const d = this.d, id = this.id + '.' + Date.now(); this.say('*', `Connecting to ${d.ws || d.host + ':' + d.port}${d.ws || d.tls ? d.any && !d.ws ? ' (encrypted, but without checking who the server is)' : '' : ' (not encrypted)'}`); this.set('Connecting');
     let gone = false; const shut = why => { if (gone) return; gone = true; Core.pipe(id, null); if (this.pipe === p) this.down(why); }, begin = () => this.begin(), line = l => { try { this.hear(ircParse(l), l); } catch (e) { console.warn(l, e); } }; let p;
     if (d.ws) { const w = new WebSocket(d.ws, this.protocols || ['text.ircv3.net']); p = { send: l => w.readyState === 1 && w.send(l), close: () => w.close(1000) }; w.onopen = begin; w.onmessage = e => String(e.data).split(/\r?\n/).filter(Boolean).forEach(line); w.onclose = () => shut(''); }
-    else { p = { send: l => Core.say({ op: 'irc.line', id, line: l }), close: () => Core.say({ op: 'irc.close', id }) }; if (!Store.core) { this.pipe = p; return shut('Most IRC servers only talk to the Thistledown program, not to a web page. A server\'s WebSocket address works here.'); } Core.pipe(id, m => m.op === 'irc.line' ? line(m.line) : m.op === 'irc.opened' ? begin() : shut(m.error)); if (!Core.say({ op: 'irc.open', id, host: d.host, port: +d.port, tls: !!d.tls, any: !!d.any })) setTimeout(() => shut('Thistledown is still starting.'), 300); }
+    else { p = { send: l => Core.say({ op: 'irc.line', id, line: l }), close: () => Core.say({ op: 'irc.close', id }) }; if (!Store.core) { this.pipe = p; return shut(`${d.name} can\'t be reached from a web page. It works in the Thistledown app for computers.`); } Core.pipe(id, m => m.op === 'irc.line' ? line(m.line) : m.op === 'irc.opened' ? begin() : shut(m.error)); if (!Core.say({ op: 'irc.open', id, host: d.host, port: +d.port, tls: !!d.tls, any: !!d.any })) setTimeout(() => shut('Thistledown is still starting.'), 300); }
     this.pipe = p;
   }
   begin() { this.raw('CAP LS 302'); if (this.d.pass) this.raw('PASS ' + this.d.pass); this.raw('NICK ' + this.nick); this.raw(`USER ${(this.d.user || this.d.nick).replace(/[^\w.-]/g, '') || 'edx'} 0 * :${this.d.real || this.d.nick}`); this.beat(); }
