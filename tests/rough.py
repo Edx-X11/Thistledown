@@ -42,7 +42,7 @@ try:
         A.evaluate("() => { window.gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('none', 'NotFoundError'); }; const t = Calls.now.mine.mic.getAudioTracks()[0]; t.stop(); t.dispatchEvent(new Event('ended')); }"); ok('no microphone left: it says so', lambda: until(lambda: A.evaluate("!Calls.now.mine.mic && document.getElementById('toasts').textContent.includes('went away')")))
         A.evaluate("() => { navigator.mediaDevices.getUserMedia = window.gum; navigator.mediaDevices.dispatchEvent(new Event('devicechange')); }"); ok('plugged in again, B hears A', lambda: until(lambda: A.evaluate('!!Calls.now.mine.mic') and B.evaluate(HEARS) > 5))
         A.evaluate("() => { const t = Calls.now.mine.mic.getAudioTracks()[0]; t.stop(); t.dispatchEvent(new Event('ended')); }"); time.sleep(1.5); ok('with another one there, it just carries on', lambda: until(lambda: B.evaluate(HEARS) > 5))
-        ok('no errors', lambda: not errs or print(errs))
+        ok('no errors', lambda: not errs or bool(print(errs)))
 finally:
     clear(); [p.terminate() for p in procs]
 print(f'\n{len(bad)} to fix: ' + ', '.join(bad) if bad else '\nAll good'); sys.exit(bool(bad))

@@ -54,13 +54,13 @@ class Mesh {
   tell(id, m) { const p = this.peers.get(id); return !!p?.up && this.put(p, JSON.stringify(m)); }
 
   async hear(text, via) {
-    if (!this.on || text.length > 250000) return; const m = JSON.parse(text);
+    if (!this.on || text.length > 250000) return; const m = tame(text); if (!plainObj(m)) return;
     if (m.i === undefined) return this.peers.get(via)?.up && this.direct(via, m);
     if (![m.i, m.f, m.p, m.k, m.d, m.s].every(x => typeof x === 'string') || m.f === this.id || m.i.length > 20 || m.f.length > 20 || !PUB.test(m.p) || !Number.isFinite(m.t) || Math.abs(Date.now() - m.t) > SKEW || this.seen.has(m.i)) return; this.seen.set(m.i, m.t);
     if (!await Me.check(m.p, m.s, this.words(m)) || this.hooks.barred(m.p)) return;
     const now = Date.now(), r = this.rates.get(m.p) || { t: now, n: 0 }; if (now - r.t > 10000) { r.t = now; r.n = 0; } this.rates.set(m.p, r); if (++r.n > 120) return; // a flood stops here
-    if (m.o && m.o !== this.id) return; const d = JSON.parse(m.d), far = via === 'relay' || via === 'lan'; if (!far && !m.o) this.pass(text, via);
-    if (m.k === 'bye') { this.people.delete(m.f); this.drop(m.f); return this.hooks.event('people'); }
+    if (m.o && m.o !== this.id) return; const d = tame(m.d), far = via === 'relay' || via === 'lan'; if (!far && !m.o) this.pass(text, via);
+    if (!plainObj(d)) return; if (m.k === 'bye') { this.people.delete(m.f); this.drop(m.f); return this.hooks.event('people'); }
     let who = this.people.get(m.f); const fresh = !who; if (!who) { if (this.people.size > 2000) return; this.people.set(m.f, who = { pub: m.p, near: 0, state: {}, since: now }); } if (who.pub !== m.p) return; who.at = now; if (!far) who.near = now;
     if (m.k === 'hi') { if (!(who.t > m.t)) { who.t = m.t; who.state = d; this.hooks.event('people'); } if (fresh && !m.o) setTimeout(() => this.on && this.hello(m.f), Math.random() * 400); if (far) this.reach(m.f, m.p); }
     else if (m.k === 'sig') await this.signal(m.f, m.p, d); else this.hooks.event(m.k, d, who, m.f, via);

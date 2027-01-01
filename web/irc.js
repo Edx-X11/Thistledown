@@ -78,7 +78,7 @@ class Irc {
 
   // ---- listening
   hear(m, l) {
-    this.heard = Date.now(); const p = m.p, t = m.tags.time ? Date.parse(m.tags.time) || Date.now() : Date.now(), own = m.nick && this.low(m.nick) === this.low(this.nick), b = m.tags.batch && this.batches.get(m.tags.batch), old = b?.type === 'chathistory', each = f => { for (const r of this.rooms.values()) { const w = r.who.get(this.low(m.nick)); if (w) f(r, w); } }, tell = (c, s) => old || this.line(c, { sys: true, text: oneLine(s, 600), t });
+    this.heard = Date.now(); const p = m.p, t = m.tags.time ? Math.min(Date.parse(m.tags.time) || Date.now(), Date.now()) : Date.now(), own = m.nick && this.low(m.nick) === this.low(this.nick), b = m.tags.batch && this.batches.get(m.tags.batch), old = b?.type === 'chathistory', each = f => { for (const r of this.rooms.values()) { const w = r.who.get(this.low(m.nick)); if (w) f(r, w); } }, tell = (c, s) => old || this.line(c, { sys: true, text: oneLine(s, 600), t });
     switch (m.cmd) {
       case 'PING': return this.raw('PONG :' + (p[0] || '')); case 'PONG': return;
       case 'CAP': return this.cap(p);

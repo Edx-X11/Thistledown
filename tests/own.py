@@ -88,7 +88,7 @@ try:
         A.evaluate("UI.pane('people'), Panels.settings('notes')"); A.wait_for_timeout(400); A.screenshot(path='/tmp/own4.png'); ok('Back closes the box, then goes back by steps', lambda: A.evaluate("[Phone.back(), !document.querySelector('dialog[open]'), Phone.back(), $('app').dataset.pane, Phone.back(), $('app').dataset.pane, Phone.back()]") == [True, True, True, 'chat', True, 'nav', False])
         A.evaluate("saveFile(new Blob(['x'.repeat(900000)]), 'big.txt')"); ok('files go to the phone in pieces', lambda: until(lambda: [x['end'] for x in A.evaluate("sent.filter(x => x.op === 'save').map(x => ({ end: x.end }))")] == [False, True])); ok('the bars take the theme\'s colour', lambda: A.evaluate("sent.some(x => x.op === 'paint' && /^#[0-9a-f]{6}$/.test(x.c))"))
         H.evaluate("async () => { Settings.set('carry', false); await Own.stop(); }"); ok('turned off at home, the phones are off IRC', lambda: until(lambda: not up(P) and not up(S))); P.evaluate("UI.go(" + NET + ", '#test'), UI.pane('nav')"); P.wait_for_timeout(400); P.screenshot(path='/tmp/own3.png')
-        ok('nobody has a chat with themselves', lambda: not any(p.evaluate(NET + ".rooms.has('morag')") for p in (H, P, S))); ok('no errors', lambda: not errs or print(errs))
+        ok('nobody has a chat with themselves', lambda: not any(p.evaluate(NET + ".rooms.has('morag')") for p in (H, P, S))); ok('no errors', lambda: not errs or bool(print(errs)))
 finally:
     for p in procs: p.terminate()
 print(f'\n{len(bad)} to fix: ' + ', '.join(bad) if bad else '\nAll good'); sys.exit(bool(bad))

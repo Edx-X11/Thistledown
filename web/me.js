@@ -11,8 +11,11 @@ const aesKey = (raw, use = ['encrypt', 'decrypt']) => sub.importKey('raw', raw, 
 const seal = async (k, text) => { const iv = rnd(12), c = new Uint8Array(await sub.encrypt({ name: 'AES-GCM', iv }, k, te.encode(text))), o = new Uint8Array(12 + c.length); o.set(iv); o.set(c, 12); return b64(o); };
 const unseal = async (k, s) => { const b = unb64(s); return td.decode(await sub.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12))); };
 /** One line of somebody's own words: no line breaks, control characters or direction tricks. */
-const oneLine = (s, n) => String(s ?? '').normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-const manyLines = (s, n) => String(s ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, n);
+/** Reads what somebody else wrote. An object that says what "toString" is would throw wherever it's treated as text. */
+const tame = t => /toString|valueOf|toJSON|__proto__|\\u/.test(t) ? JSON.parse(t, (k, v) => ['toString', 'valueOf', 'toJSON', '__proto__'].includes(k) ? undefined : v) : JSON.parse(t);
+const plainObj = o => !!o && typeof o === 'object' && !Array.isArray(o), asText = s => typeof s === 'string' ? s : typeof s === 'number' ? String(s) : '';
+const oneLine = (s, n) => asText(s).normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const manyLines = (s, n) => asText(s).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, n);
 const colour = s => /^#[0-9a-f]{6}$/i.test(s || '') ? s.toLowerCase() : '';
 
 const Me = {

@@ -65,3 +65,4 @@ dialog.light{width:auto;max-width:calc(100vw - 20px)}.light .sheet>img{max-width
 .who.none::after{display:none}.stack{display:grid;gap:12px}.stack>form,.stack details>form,.stack>div>form{display:grid;gap:12px}.stack details[open]>summary{margin-bottom:12px}.sys.enc{opacity:.8}
 #head .ib.count{width:auto;min-width:36px;padding:0 8px;flex:none;display:inline-flex;align-items:center;gap:6px}
 .botcode{max-height:300px;overflow:auto;background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:.88em;white-space:pre;tab-size:4;margin:0}
+#nav h3{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

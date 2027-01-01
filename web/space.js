@@ -9,6 +9,10 @@ const OWNER = 3, ADMIN = 2, MOD = 1, RANKS = ['Member', 'Moderator', 'Admin', 'O
 const LOOKS = ['msg', 'edit', 'del', 'react', 'pin'], RULES = ['space', 'chan', 'role', 'ban', 'emoji', 'key', 'srv'], OLD_KEYS = 30 * 864e5;
 const Reads = { m: {}, async load() { this.m = await Store.load('reads', {}); }, save: soon(() => Store.save('reads', Reads.m).catch(oops), 500), get: k => Reads.m[k] || 0, set(k, t) { if (t > (this.m[k] || 0)) { this.m[k] = t; this.save(); } } };
 
+const size = n => Number.isFinite(n) && n > 0 ? Math.min(n, 30000) : 0;
+/** What someone says about being in a call. */
+const tidyVoice = v => plainObj(v) && typeof v.c === 'string' ? { c: v.c.slice(0, 40), mute: !!v.mute, deaf: !!v.deaf, cam: !!v.cam, screen: !!v.screen, since: Number.isFinite(v.since) ? Math.min(v.since, Date.now()) : Date.now(), ...(v.pick ? { pick: 1 } : {}) } : undefined;
+
 class Space {
   constructor(d) { this.d = d; this.id = d.id; this.kind = d.kind; this.events = new Map(); this.days = new Map(); this.msgs = new Map(); this.byId = new Map(); this.edits = new Map(); this.dels = new Map(); this.reacts = new Map(); this.pins = new Map(); this.profiles = new Map(); this.rules = []; this.roots = new Set(); this.typists = new Map(); this.unread = new Map(); this.waiting = new Map(); this.state = this.blank();
     this.mesh = this.join(); this.call = new Call(this); }
@@ -32,40 +36,41 @@ class Space {
   // ---- the list of events
   words(e) { return JSON.stringify(['edx-ev1', this.d.base, e.c, e.k, e.a, e.t, e.b]); }
   async write(k, c, body) { const e = { c, k, a: Me.pub, t: Math.max(Date.now(), (this.mine || 0) + 1), b: JSON.stringify(body) }; this.mine = e.t; if (e.b.length > 20000) throw new Error('That\'s too long to send.'); const w = this.words(e); e.i = hex(await sha(w)).slice(0, 32); e.s = await Me.sign(w); this.keep(e); this.mesh.say('ev', e).then(n => { if (!n && k === 'msg') tellAll('change', { src: this, c }); }); return e; }
-  async check(e) { if (!e || ![e.i, e.c, e.k, e.a, e.b, e.s].every(x => typeof x === 'string') || !PUB.test(e.a) || e.c.length > 40 || e.b.length > 20000 || !Number.isSafeInteger(e.t) || e.t > Date.now() + SKEW || ![...LOOKS, ...RULES, 'profile'].includes(e.k) || this.events.has(e.i)) return false; const w = this.words(e); return hex(await sha(w)).slice(0, 32) === e.i && await Me.check(e.a, e.s, w); }
+  async check(e) { if (!e || ![e.i, e.c, e.k, e.a, e.b, e.s].every(x => typeof x === 'string') || !PUB.test(e.a) || e.c.length > 40 || e.b.length > 20000 || !Number.isSafeInteger(e.t) || e.t < 16e11 || e.t > Date.now() + SKEW || ![...LOOKS, ...RULES, 'profile'].includes(e.k) || this.events.has(e.i)) return false; const w = this.words(e); return hex(await sha(w)).slice(0, 32) === e.i && await Me.check(e.a, e.s, w); }
   keep(e) { if (this.events.has(e.i)) return false; Store.add('space.' + this.id, e); this.place(e); if (RULES.includes(e.k)) this.judge(); this.after(e); return true; }
-  place(e) {
-    if (this.events.has(e.i)) return; let b; try { b = JSON.parse(e.b); } catch { return; } if (!b || typeof b !== 'object') return; this.events.set(e.i, e);
+  /** One broken event must never stop the ones after it, now or when the list is read again. */
+  place(e) { if (this.events.has(e.i)) return; let b; try { b = tame(e.b); } catch { return; } if (!plainObj(b)) return; this.events.set(e.i, e); try { this.put(e, b); } catch (x) { console.warn('event', e.i, x); } }
+  put(e, b) {
     const day = Math.floor(e.t / 864e5), d = this.days.get(day) || { x: 0, ids: [] }; d.x = (d.x ^ parseInt(e.i.slice(0, 8), 16)) >>> 0; d.ids.push(e.i); this.days.set(day, d);
     const roots = (o, n = 0) => { if (o && typeof o === 'object' && n < 6) { if (ROOT.test(o.root)) this.roots.add(o.root); for (const v of Object.values(o)) roots(v, n + 1); } }; roots(b);
     if (RULES.includes(e.k)) return void this.rules.push(e);
     if (e.k === 'profile') { const o = this.profiles.get(e.a); if (!o || o.t < e.t) this.profiles.set(e.a, { ...this.tidy(b), t: e.t, joined: Math.min(e.t, o?.joined || e.t) }); else o.joined = Math.min(o.joined, e.t); return; }
     if (e.k === 'msg') {
-      const m = { id: e.i, c: e.c, a: e.a, t: e.t, text: manyLines(b.text, 4000), me: !!b.me, re: typeof b.re === 'string' ? b.re : null, files: (Array.isArray(b.files) ? b.files : []).slice(0, 10).filter(Files.good).map(f => ({ root: f.root, size: f.size, type: String(f.type || ''), name: oneLine(f.name, 120), w: +f.w || 0, h: +f.h || 0, tiny: typeof f.tiny === 'string' && /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]{1,1200}$/.test(f.tiny) ? f.tiny : '', voice: !!f.voice })), pics: this.picsIn(b.pics), bot: b.bot && typeof b.bot === 'object' ? { name: oneLine(b.bot.name, 32) || 'Bot', av: Files.goodPic(b.bot.av) } : null };
+      const m = { id: e.i, c: e.c, a: e.a, t: e.t, text: manyLines(b.text, 4000), me: !!b.me, re: typeof b.re === 'string' ? b.re : null, files: (Array.isArray(b.files) ? b.files : []).slice(0, 10).filter(Files.good).map(f => ({ root: f.root, size: f.size, type: String(f.type || ''), name: oneLine(f.name, 120), w: size(f.w), h: size(f.h), tiny: typeof f.tiny === 'string' && /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]{1,1200}$/.test(f.tiny) ? f.tiny : '', voice: !!f.voice })), pics: this.picsIn(b.pics), bot: b.bot && typeof b.bot === 'object' ? { name: oneLine(b.bot.name, 32) || 'Bot', av: Files.goodPic(b.bot.av) } : null };
       if (!m.text && !m.files.length) return; this.byId.set(m.id, m); const l = this.msgs.get(e.c) || []; this.msgs.set(e.c, l); let i = l.length; while (i && (l[i - 1].t > m.t || (l[i - 1].t === m.t && l[i - 1].id > m.id))) i--; l.splice(i, 0, m); return;
     }
     if (typeof b.of !== 'string') return;
     if (e.k === 'edit') { const o = this.edits.get(b.of) || []; o.push({ a: e.a, t: e.t, text: manyLines(b.text, 4000), pics: this.picsIn(b.pics) }); this.edits.set(b.of, o); }
     else if (e.k === 'del') { const o = this.dels.get(b.of) || []; o.push(e.a); this.dels.set(b.of, o); }
     else if (e.k === 'pin') { const o = this.pins.get(b.of) || []; o.push({ a: e.a, t: e.t, on: !!b.on, c: e.c }); this.pins.set(b.of, o); }
-    else if (e.k === 'react') { const name = oneLine(b.e, 40); if (!name) return; const o = this.reacts.get(b.of) || new Map(); this.reacts.set(b.of, o); const r = o.get(name) || { pic: null, who: new Map() }; o.set(name, r); r.pic ||= Files.goodPic(b.pic); const w = r.who.get(e.a); if (!w || w.t < e.t) r.who.set(e.a, { t: e.t, on: !!b.on }); }
+    else if (e.k === 'react') { const name = oneLine(b.e, 40); if (!name) return; const o = this.reacts.get(b.of) || new Map(); this.reacts.set(b.of, o); if (!o.has(name) && o.size >= 60) return; const r = o.get(name) || { pic: null, who: new Map() }; o.set(name, r); r.pic ||= Files.goodPic(b.pic); const w = r.who.get(e.a); if (!w || w.t < e.t) r.who.set(e.a, { t: e.t, on: !!b.on }); }
   }
   picsIn(p) { const o = {}; if (p && typeof p === 'object') for (const [k, v] of Object.entries(p).slice(0, 12)) { const g = /^[\p{L}\p{N}_]{2,32}$/u.test(k) && Files.goodPic(v); if (g) o[k] = g; } return o; }
   tidy(b) { return { name: oneLine(b.name, 32) || 'Someone', nick: oneLine(b.nick, 32), bio: manyLines(b.bio, 300), av: Files.goodPic(b.av), c1: colour(b.c1), c2: colour(b.c2), since: Number.isFinite(b.since) && b.since > 17e11 ? Math.min(b.since, Date.now()) : 0, say: oneLine(b.say, 80), link: /^https:\/\/[^\s]{3,120}$/.test(b.link || '') ? b.link : '', links: Connections.tidy(b.links), look: Cards.tidy(b.look), servers: Servers.list(b.servers), mine: Badges.own(b.mine), given: Badges.given(b.given) }; }
   /** Plays every rule-changing event in order and ignores the ones their author had no right to make. */
   judge() {
     const s = this.state = this.blank(); if (this.dm) return; const lv = p => p === this.d.owner ? OWNER : s.bans.has(p) ? -1 : s.roles.get(p) || 0;
-    this.keys = []; for (const e of this.rules.sort((a, b) => a.t - b.t || (a.i < b.i ? -1 : 1))) {
-      const b = JSON.parse(e.b), l = lv(e.a);
+    this.keys = []; for (const e of this.rules.sort((a, b) => a.t - b.t || (a.i < b.i ? -1 : 1))) try {
+      const b = tame(e.b), l = lv(e.a);
       if (e.k === 'role') { if (l >= ADMIN && PUB.test(b.who) && [0, 1, 2].includes(b.to) && b.to < l && lv(b.who) < l) b.to ? s.roles.set(b.who, b.to) : s.roles.delete(b.who); }
       else if (e.k === 'ban') { if (l >= MOD && PUB.test(b.who) && (s.bans.has(b.who) || lv(b.who) < l)) b.on ? (s.bans.add(b.who), s.roles.delete(b.who)) : s.bans.delete(b.who); }
       else if (l < ADMIN) continue;
       else if (e.k === 'key') this.keys.push(e);
       else if (e.k === 'srv') { const v = Servers.tidy(b), i = String(b.i || ''); if (b.gone) s.servers.delete(i); else if (v && s.servers.size < 30) s.servers.set(v.i, { ...v, by: s.servers.get(v.i)?.a === v.a ? s.servers.get(v.i).by : e.a }); }
-      else if (e.k === 'space') { if (b.name) s.name = oneLine(b.name, 50); if ('icon' in b) s.icon = Files.goodPic(b.icon); if ('about' in b) s.about = manyLines(b.about, 500); }
-      else if (e.k === 'chan') { const o = s.chans.get(e.c) || { id: e.c, t: e.t, type: b.type === 'voice' ? 'voice' : 'text', topic: '', cat: '' }; if (b.name) o.name = oneLine(b.name, 40); if ('topic' in b) o.topic = oneLine(b.topic, 300); if ('cat' in b) o.cat = oneLine(b.cat, 40); if ('ro' in b) o.ro = !!b.ro; if ('gone' in b) o.gone = !!b.gone; if (Number.isFinite(b.pos)) o.pos = b.pos; if (o.name && s.chans.size < 200) s.chans.set(e.c, o); }
+      else if (e.k === 'space') { s.name = oneLine(b.name, 50) || s.name; if ('icon' in b) s.icon = Files.goodPic(b.icon); if ('about' in b) s.about = manyLines(b.about, 500); }
+      else if (e.k === 'chan') { const o = s.chans.get(e.c) || { id: e.c, t: e.t, type: b.type === 'voice' ? 'voice' : 'text', topic: '', cat: '' }; o.name = oneLine(b.name, 40) || o.name; if ('topic' in b) o.topic = oneLine(b.topic, 300); if ('cat' in b) o.cat = oneLine(b.cat, 40); if ('ro' in b) o.ro = !!b.ro; if ('gone' in b) o.gone = !!b.gone; if (Number.isFinite(b.pos)) o.pos = b.pos; if (o.name && s.chans.size < 200) s.chans.set(e.c, o); }
       else if (e.k === 'emoji') { const n = String(b.name || ''), p = Files.goodPic(b.pic); if (/^[\p{L}\p{N}_]{2,32}$/u.test(n)) p && s.emoji.size < 200 ? s.emoji.set(n, p) : s.emoji.delete(n); }
-    }
+    } catch (x) { console.warn('event', e.i, x); }
     for (const [id, p] of this.mesh?.peers || []) if (s.bans.has(p.pub)) this.mesh.drop(id);
     if (s.name !== this.d.name) { this.d.name = s.name; Spaces.save(); } if (s.bans.has(Me.pub)) this.call.leave(); if (this.ready) this.turnKey();
   }
@@ -79,13 +84,13 @@ class Space {
   async boxKey(pub) { return aesKey(await sha(`thistledown-key:${this.id}:${await Me.with(pub)}`)); }
   turnKey() { this.turning = (this.turning || Promise.resolve()).then(() => this.turn()).catch(e => console.warn('key', e)); return this.turning; }
   async turn() {
-    const now = this.d.keyT || 0; for (const e of this.keys.slice().reverse()) { if (e.t <= now) return; const box = JSON.parse(e.b).box?.[Me.pub]; if (typeof box !== 'string') continue; let s; try { s = await unseal(await this.boxKey(e.a), box); } catch { continue; } if (!/^[A-Za-z0-9_-]{43}$/.test(s)) continue; this.d.keyT = e.t; if (s === this.d.secret) return Spaces.save();
+    const now = this.d.keyT || 0; for (const e of this.keys.slice().reverse()) { if (e.t <= now) return; const box = tame(e.b).box?.[Me.pub]; if (typeof box !== 'string') continue; let s; try { s = await unseal(await this.boxKey(e.a), box); } catch { continue; } if (!/^[A-Za-z0-9_-]{43}$/.test(s)) continue; this.d.keyT = e.t; if (s === this.d.secret) return Spaces.save();
       await wait(700); // long enough for it to reach the others the old way
       this.d.old = [{ secret: this.d.secret, t: Date.now() }, ...(this.d.old || [])].filter(o => Date.now() - o.t < OLD_KEYS).slice(0, 3); this.d.secret = s; await Spaces.save(); const call = this.call.at; await this.call.leave(); const was = this.mesh; this.mesh = this.join(); await was.stop(); await this.mesh.start(); this.listenBack(); if (call) await this.call.join(call).catch(() => {}); tellAll('change', { src: this, c: null, what: 'key' }); return; }
   }
   /** Keeps an ear on the old addresses for a month, and hands the new key to anyone who was away. */
   listenBack() {
-    for (const m of this.back || []) m.stop(); this.back = (this.d.old || []).filter(o => Date.now() - o.t < OLD_KEYS).map(o => { const told = new Map(), m = new Mesh(o.secret + ':' + (this.d.owner || ''), { presence: () => ({ moved: true }), barred: p => this.state.bans.has(p) || Settings.blocked(p), event: k => { if (k !== 'people') return; for (const [id, w] of m.people) if (!w.state.moved && Date.now() - (told.get(id) || 0) > 60000) { told.set(id, Date.now()); setTimeout(async () => { const mine = this.keys.filter(e => JSON.parse(e.b).box?.[w.pub]).at(-1); if (mine && m.on) for (const e of [...this.rules.filter(r => r.k === 'role' && JSON.parse(r.b).who === mine.a), mine]) await m.say('ev', e); }, 300 + Math.random() * 1500); } } }); m.reach = () => {}; m.signal = async () => {}; m.start(); return m; });
+    for (const m of this.back || []) m.stop(); this.back = (this.d.old || []).filter(o => Date.now() - o.t < OLD_KEYS).map(o => { const told = new Map(), m = new Mesh(o.secret + ':' + (this.d.owner || ''), { presence: () => ({ moved: true }), barred: p => this.state.bans.has(p) || Settings.blocked(p), event: k => { if (k !== 'people') return; for (const [id, w] of m.people) if (!w.state.moved && Date.now() - (told.get(id) || 0) > 60000) { told.set(id, Date.now()); setTimeout(async () => { const mine = this.keys.filter(e => tame(e.b).box?.[w.pub]).at(-1); if (mine && m.on) for (const e of [...this.rules.filter(r => r.k === 'role' && tame(r.b).who === mine.a), mine]) await m.say('ev', e); }, 300 + Math.random() * 1500); } } }); m.reach = () => {}; m.signal = async () => {}; m.start(); return m; });
   }
   after(e) {
     if (e.k === 'msg') { this.typists.delete(e.a); const m = this.byId.get(e.i); if (m) { this.count(e.c); const v = this.view(m); if (v && e.t > Date.now() - 864e5) tellAll('arrived', { src: this, c: e.c, m: v, fresh: Date.now() - e.t < 120000 }); } }
@@ -94,7 +99,7 @@ class Space {
 
   // ---- what people see
   profile(pub) { return pub === Me.pub ? { ...this.tidy({ ...Me.p, since: Me.since }), nick: this.d.nick || '', joined: this.profiles.get(pub)?.joined } : this.profiles.get(pub) || (this.dm && pub === this.d.with ? { name: this.d.name, av: this.d.av || null } : null); }
-  nameOf(pub) { const p = this.profile(pub); return p?.nick || p?.name || [...this.mesh.people.values()].find(w => w.pub === pub)?.state?.name?.slice?.(0, 32) || 'Someone'; }
+  nameOf(pub) { const p = this.profile(pub); return p?.nick || p?.name || oneLine([...this.mesh.people.values()].find(w => w.pub === pub)?.state?.name, 32) || 'Someone'; }
   view(m) {
     if (!m || Settings.blocked(m.a) || (this.dels.get(m.id) || []).some(a => a === m.a || this.level(a) >= MOD && this.level(a) > this.level(m.a))) return null; if (this.chan(m.c)?.ro && this.level(m.a) < MOD) return null;
     const ed = (this.edits.get(m.id) || []).filter(x => x.a === m.a).sort((a, b) => b.t - a.t)[0], pn = (this.pins.get(m.id) || []).filter(x => this.dm || this.level(x.a) >= MOD).sort((a, b) => b.t - a.t)[0], r = []; for (const [e, x] of this.reacts.get(m.id) || []) { const who = [...x.who].filter(([p, w]) => w.on && !this.state.bans.has(p)).map(([p]) => p); if (who.length) r.push({ e, pic: x.pic, who, mine: who.includes(Me.pub) }); }
@@ -108,7 +113,7 @@ class Space {
   /** Everyone known here: who's around first, then by rank. */
   people() {
     const here = this.mesh.here(), all = new Set([...this.profiles.keys(), ...here.keys(), Me.pub]); if (this.dm) { all.clear(); all.add(Me.pub); all.add(this.d.with); } const o = [];
-    for (const p of all) { if (this.state.bans.has(p)) continue; const w = here.get(p), me = p === Me.pub, s = me ? this.presence() : w?.state || {}; o.push({ pub: p, name: this.nameOf(p), av: this.profile(p)?.av, level: this.level(p), on: me || !!w, status: ['on', 'away', 'busy'].includes(s.status) ? s.status : 'on', say: oneLine(s.say, 80), act: Activity.tidy(s.act), keep: !!s.keep, voice: s.voice, direct: me || w?.direct, me, bots: Array.isArray(s.bots) ? s.bots.slice(0, 20) : [] }); }
+    for (const p of all) { if (this.state.bans.has(p)) continue; const w = here.get(p), me = p === Me.pub, s = me ? this.presence() : w?.state || {}; o.push({ pub: p, name: this.nameOf(p), av: this.profile(p)?.av, level: this.level(p), on: me || !!w, status: ['on', 'away', 'busy'].includes(s.status) ? s.status : 'on', say: oneLine(s.say, 80), act: Activity.tidy(s.act), keep: !!s.keep, voice: me ? s.voice : tidyVoice(s.voice), direct: me || w?.direct, me, bots: (Array.isArray(s.bots) ? s.bots : []).filter(plainObj).slice(0, 20) }); }
     return o.sort((a, b) => b.on - a.on || b.level - a.level || a.name.localeCompare(b.name));
   }
   /** Bot commands people here are offering right now. */
@@ -138,7 +143,7 @@ class Space {
     if (k === 'type') { if (typeof x.c === 'string') { this.typists.set(who.pub, { c: x.c, t: Date.now() }); tellAll('typing', this); setTimeout(() => tellAll('typing', this), 7000); } return; }
     if (k === 'ring') return this.call.rung(who, x);
     // the long way round: someone we can't connect to asks for what they missed
-    if (k === 'want' && Number.isFinite(x.since)) return this.help(id, Math.max(x.since, Date.now() - 7 * 864e5));
+    if (k === 'want' && Number.isFinite(x.since) && Date.now() - (who.helped || 0) > 12000) { who.helped = Date.now(); return this.help(id, Math.max(x.since, Date.now() - 7 * 864e5)); }
     if (k === 'batch' && Array.isArray(x.ev)) return this.take(x.ev, null);
   }
   async help(id, since) { const e = [...this.events.values()].filter(e => e.t > since || RULES.includes(e.k) || e.k === 'profile').sort((a, b) => a.t - b.t).slice(-400); let part = [], n = 0; const go = async () => { await this.mesh.say('batch', { ev: part }, id); part = []; n = 0; await wait(600); }; for (const x of e) { const l = x.b.length + 400; if (n + l > 22000 && part.length) await go(); part.push(x); n += l; } if (part.length) await go(); }
@@ -175,14 +180,14 @@ const Spaces = {
   },
   invite(s) { const code = b64(te.encode(JSON.stringify({ n: s.name, s: s.d.secret, o: s.d.owner, ...(s.d.keyT ? { i: s.id, b: s.d.base } : {}) }))); return webLink('join/' + code); },
   friendCode() { const code = Me.pub + '/' + encodeURIComponent(Me.p.name); return webLink('friend/' + code); },
-  parse(text) { const bd = /(?:thistledown:(?:\/\/)?|#)badge\/([A-Za-z0-9_-]{20,900})/.exec(text || ''), g = bd && Badges.parse(bd[1]); if (g) return { badge: g, name: 'a badge' }; const m = /(?:thistledown:(?:\/\/)?|#)(join|friend)\/([A-Za-z0-9_-]+)(?:\/([^\s#]*))?/.exec(text || ''); if (!m) return null; if (m[1] === 'friend') { let name = ''; try { name = oneLine(decodeURIComponent(m[3] || ''), 32); } catch {} return PUB.test(m[2]) ? { friend: m[2], name: name || 'Someone' } : null; } try { const j = JSON.parse(td.decode(unb64(m[2]))); if (typeof j.s === 'string' && j.s.length >= 40 && j.s.length < 100 && PUB.test(j.o) && (!j.i || (/^[a-f0-9]{24}$/.test(j.i) && /^[a-f0-9]{40}$/.test(j.b)))) return { join: j, name: oneLine(j.n, 50) || 'A space' }; } catch {} return null; },
+  parse(text) { const bd = /(?:thistledown:(?:\/\/)?|#)badge\/([A-Za-z0-9_-]{20,900})/.exec(text || ''), g = bd && Badges.parse(bd[1]); if (g) return { badge: g, name: 'a badge' }; const m = /(?:thistledown:(?:\/\/)?|#)(join|friend)\/([A-Za-z0-9_-]+)(?:\/([^\s#]*))?/.exec(text || ''); if (!m) return null; if (m[1] === 'friend') { let name = ''; try { name = oneLine(decodeURIComponent(m[3] || ''), 32); } catch {} return PUB.test(m[2]) ? { friend: m[2], name: name || 'Someone' } : null; } try { const j = tame(td.decode(unb64(m[2]))); if (typeof j.s === 'string' && j.s.length >= 40 && j.s.length < 100 && PUB.test(j.o) && (!j.i || (/^[a-f0-9]{24}$/.test(j.i) && /^[a-f0-9]{40}$/.test(j.b)))) return { join: j, name: oneLine(j.n, 50) || 'A space' }; } catch {} return null; },
   async join(j) { const id = j.i || hex(await sha(j.s + ':' + j.o)).slice(0, 24), old = this.get(id); if (old && old.d.secret !== j.s && old.d.owner === j.o && j.i && old.d.base === j.b) { old.d.secret = j.s; old.d.keyT = Date.now(); await this.save(); await old.close(); this.all = this.all.filter(x => x !== old); const s = new Space(old.d); this.all.push(s); await s.open(); tellAll('spaces'); return s; } return old || this.begin({ id, kind: 'space', name: oneLine(j.n, 50) || 'A space', secret: j.s, owner: j.o, joined: Date.now(), ...(j.i ? { base: j.b, keyT: Date.now() } : {}) }); },
   async leave(s) { await s.close(true); this.all = this.all.filter(x => x !== s); await this.save(); tellAll('spaces'); },
   async befriend(pub, name, state = 'asked') { if (pub === Me.pub) throw new Error('That\'s your own friend code. Send it to someone else.'); let s = this.dms.find(s => s.d.with === pub); if (!s) s = await this.begin({ id: 'dm' + hex(await sha(unb64(pub))).slice(0, 22), kind: 'dm', name, with: pub, secret: await Me.with(pub), state, joined: Date.now() }); this.asks.delete(pub); Settings.set('blocked', Settings.v.blocked.filter(x => x !== pub)); if (state === 'asked') this.ask(s); return s; },
   friends(s) { if (s.d.state !== 'friends') { s.d.state = 'friends'; this.save(); tellAll('spaces'); } },
   /** Knocks on a friend's door, sealed so that only people with their friend code could even look. */
   async ask(s) { const m = { p: Me.pub, to: s.d.with, t: Date.now(), n: Me.p.name }; m.s = await Me.sign(JSON.stringify(['edx-knock', m.p, m.to, m.t, m.n])); const l = new Line('inbox:' + s.d.with, () => {}); l.tag = hex(await sha('thistledown-tag:' + l.secret)).slice(0, 40); l.key = await aesKey(await sha('thistledown-seal:' + l.secret)); await l.say(JSON.stringify(m)); },
-  async knock(t) { const m = JSON.parse(t); if (!PUB.test(m.p) || m.p === Me.pub || m.to !== Me.pub || typeof m.n !== 'string' || !(Math.abs(Date.now() - m.t) < SKEW) || Settings.blocked(m.p) || !await Me.check(m.p, m.s, JSON.stringify(['edx-knock', m.p, m.to, m.t, m.n]))) return; const s = this.dms.find(s => s.d.with === m.p); if (s) return this.friends(s); if (!this.asks.has(m.p) && this.asks.size < 50) { this.asks.set(m.p, { name: oneLine(m.n, 32) || 'Someone', t: m.t }); tellAll('spaces'); tellAll('asked', m.p); } },
+  async knock(t) { const m = tame(t); if (!PUB.test(m.p) || m.p === Me.pub || m.to !== Me.pub || typeof m.n !== 'string' || !(Math.abs(Date.now() - m.t) < SKEW) || Settings.blocked(m.p) || !await Me.check(m.p, m.s, JSON.stringify(['edx-knock', m.p, m.to, m.t, m.n]))) return; const s = this.dms.find(s => s.d.with === m.p); if (s) return this.friends(s); if (!this.asks.has(m.p) && this.asks.size < 50) { this.asks.set(m.p, { name: oneLine(m.n, 32) || 'Someone', t: m.t }); tellAll('spaces'); tellAll('asked', m.p); } },
 };
 globalThis.Spaces = Spaces;
 hear('people', s => { if (s.dm && s.d.state !== 'friends' && [...s.mesh.people.values()].some(w => w.pub === s.d.with)) Spaces.friends(s); if (s.dm) { const p = s.profiles.get(s.d.with); if (p && (p.name !== s.d.name)) { s.d.name = p.name; Spaces.save(); } } });

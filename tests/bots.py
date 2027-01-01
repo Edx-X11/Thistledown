@@ -47,7 +47,7 @@ try:
         p = subprocess.Popen([sys.executable, '-u', files['py']], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True); procs.append(p); until(lambda: A.evaluate('!!Apps.here[Apps.all[0].id]')); A.reload(); expect(A.locator('body[data-ready=yes]')).to_be_attached(timeout=15000); ok('it\'s still there after the window was opened again', lambda: until(lambda: A.evaluate('!!Apps.here[Apps.all[0].id]')))
         A.evaluate("Panels.settings('bots')"); A.locator('.script', has_text='Nessie').get_by_role('switch').uncheck(); ok('turned off, it\'s let go', lambda: until(lambda: p.poll() is not None)); ok('and its key does nothing', lambda: call(url, key)[0] == 401)
         if shots: A.wait_for_timeout(300); A.screenshot(path=shots + '/bot-settings.png')
-        A.close(); time.sleep(1); ok('with no window, it says so', lambda: call(url, key)[0] in (401, 503)); ok('no errors', lambda: not errs or print(errs))
+        A.close(); time.sleep(1); ok('with no window, it says so', lambda: call(url, key)[0] in (401, 503)); ok('no errors', lambda: not errs or bool(print(errs)))
 finally:
     for p in procs: p.terminate()
 print(f'\n{len(bad)} to fix: ' + ', '.join(bad) if bad else '\nAll good'); sys.exit(bool(bad))
