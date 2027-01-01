@@ -1,0 +1,103 @@
+/* Finding people and staying connected, with no server of ours. (MIT)
+   Everyone in a group knows its secret. Sealed notes signed by their sender go out over public Nostr relays and, with
+   the EDX Chat program, over the local network. They're only used to set up direct WebRTC connections, and to carry
+   text for people whose networks won't allow one. Files, voice and video only ever go directly. */
+'use strict';
+const Relays = (() => {
+  const KIND = 25118, all = new Map(), tags = new Map(), seen = new Set(); let key = null, urls = []; // 20000 to 29999 are passed on, never stored
+  const ask = ws => { if (ws.readyState === 1 && tags.size) ws.send(JSON.stringify(['REQ', 'edx', { kinds: [KIND], '#t': [...tags.keys()], limit: 1 }])); }, again = soon(() => { for (const w of all.values()) ask(w); }, 30);
+  function connect(u, tries) {
+    if (!urls.includes(u)) return; let ws; try { ws = new WebSocket(u); } catch { return; }
+    ws.onopen = () => { tries = 0; all.set(u, ws); ask(ws); tellAll('relays'); };
+    ws.onmessage = e => { if (typeof e.data !== 'string' || e.data.length > 90000) return; let m; try { m = JSON.parse(e.data); } catch { return; } const v = m[2]; if (m[0] !== 'EVENT' || v?.kind !== KIND || typeof v.id !== 'string' || typeof v.content !== 'string' || v.pubkey === key.pub || seen.has(v.id)) return; seen.add(v.id); if (seen.size > 5000) seen.delete(seen.values().next().value); for (const t of v.tags || []) if (t[0] === 't') tags.get(t[1])?.(v.content); };
+    ws.onclose = () => { if (all.get(u) === ws) all.delete(u); tellAll('relays'); setTimeout(() => connect(u, tries + 1), Math.min(300000, 3000 * 2 ** tries)); };
+    ws.onerror = () => {};
+  }
+  return {
+    DEFAULT: PatchRelay.RELAYS, start(list) { key ||= new PatchRelay.Key(); const old = urls; urls = list; for (const [u, w] of all) if (!urls.includes(u)) w.close(); for (const u of urls) if (!old.includes(u)) connect(u, 0); },
+    tag(t, f) { f ? tags.set(t, f) : tags.delete(t); again(); }, get up() { return all.size; },
+    async say(tag, content) { const open = [...all.values()].filter(w => w.readyState === 1); if (!open.length) return 0; const v = { pubkey: key.pub, created_at: Math.floor(Date.now() / 1000), kind: KIND, tags: [['t', tag]], content }, id = await sha(JSON.stringify([0, v.pubkey, v.created_at, v.kind, v.tags, v.content])), t = JSON.stringify(['EVENT', { id: hex(id), ...v, sig: await key.sign(id) }]); for (const w of open) w.send(t); return open.length; },
+  };
+})();
+
+/** A sealed line for one secret, over relays and the local network at once. */
+class Line {
+  constructor(secret, heard) { this.secret = secret; this.heard = heard; }
+  async start() { this.tag = hex(await sha('edx-chat-tag:' + this.secret)).slice(0, 40); this.key = await aesKey(await sha('edx-chat-seal:' + this.secret)); if (this.off) return; const f = via => async d => { let t; try { t = await unseal(this.key, d); } catch { return; } this.heard(t, via); }; Relays.tag(this.tag, f('relay')); if (Settings.lan) Core.tag(this.tag, f('lan')); }
+  stop() { this.off = true; if (this.tag) { Relays.tag(this.tag, null); Core.tag(this.tag, null); } }
+  async say(text) { if (!this.key || this.off) return 0; const d = await seal(this.key, text); let n = 0; if (Settings.lan && d.length < 58000 && Core.say({ op: 'lan.say', tag: this.tag, data: d })) n++; if (d.length < 60000) n += await Relays.say(this.tag, d).catch(() => 0); return n; }
+}
+
+const MAX_PEERS = 24, SKEW = 10 * 60e3;
+/** Everyone in one group. hooks: presence() what to say about yourself, event(type, data) what happened. */
+class Mesh {
+  constructor(secret, hooks) { Object.assign(this, { secret, hooks }); this.id = b64(rnd(9)); this.peers = new Map(); this.people = new Map(); this.seen = new Map(); this.tries = new Map(); this.rates = new Map(); this.on = false; this.line = new Line(secret, (t, via) => this.hear(t, via).catch(() => {})); }
+  /** Listens before it says hello, or the first answer would go past us. */
+  async start() { this.on = true; await this.line.start(); await wait(250); if (!this.on) return; this.hello(); this.beat = setInterval(() => { this.hello(); this.prune(); }, 25000); this.first = [1500, 4000, 9000].map(t => setTimeout(() => this.hello(), t)); this.up = () => this.hello(); Wire.addEventListener('relays', this.soon = soon(this.up, 800)); Wire.addEventListener('core', this.soon); }
+  async stop() { if (!this.on) return; await Promise.race([this.say('bye', {}), wait(400)]); this.on = false; clearInterval(this.beat); this.first?.forEach(clearTimeout); Wire.removeEventListener('relays', this.soon); Wire.removeEventListener('core', this.soon); this.line.stop(); for (const p of this.peers.values()) p.pc.close(); this.peers.clear(); this.people.clear(); }
+  hello(to) { return this.say('hi', this.hooks.presence(), to, true); }
+
+  /** Sends something signed. Groups hear it over every direct connection and pass it on; the long way round too when it's needed. */
+  async say(kind, data, to, far) {
+    if (!this.on) return 0; const m = { i: b64(rnd(9)), f: this.id, p: Me.pub, k: kind, t: Date.now(), d: JSON.stringify(data), ...(to ? { o: to } : {}) }; m.s = await Me.sign(this.words(m)); this.seen.set(m.i, m.t); const w = JSON.stringify(m); let n = 0;
+    const one = to && this.peers.get(to); if (one?.up) { this.put(one, w); return 1; }
+    if (!to) n = this.pass(w, null); if (far || to || this.apart()) n += await this.line.say(w); return n;
+  }
+  words(m) { return JSON.stringify(['edx1', this.line.tag, m.i, m.f, m.k, m.t, m.d, m.o || '']); }
+  /** Is anybody here only reachable the long way round? Or nobody yet? */
+  apart() { const now = Date.now(); return !this.people.size || [...this.people.entries()].some(([id, p]) => !this.peers.get(id)?.up && now - p.near > 60000); }
+  put(p, w) { try { if (p.ctl.readyState === 'open' && p.ctl.bufferedAmount < 8e6) { p.ctl.send(w); return true; } } catch {} return false; }
+  pass(w, except) { let n = 0; for (const [id, p] of this.peers) if (id !== except && p.up && this.put(p, w)) n++; return n; }
+  /** Only for somebody directly connected, who has already proved who they are. */
+  tell(id, m) { const p = this.peers.get(id); return !!p?.up && this.put(p, JSON.stringify(m)); }
+
+  async hear(text, via) {
+    if (!this.on || text.length > 250000) return; const m = JSON.parse(text);
+    if (m.i === undefined) return this.peers.get(via)?.up && this.direct(via, m);
+    if (![m.i, m.f, m.p, m.k, m.d, m.s].every(x => typeof x === 'string') || m.f === this.id || m.i.length > 20 || m.f.length > 20 || !PUB.test(m.p) || !Number.isFinite(m.t) || Math.abs(Date.now() - m.t) > SKEW || this.seen.has(m.i)) return; this.seen.set(m.i, m.t);
+    if (!await Me.check(m.p, m.s, this.words(m)) || this.hooks.barred(m.p)) return;
+    const now = Date.now(), r = this.rates.get(m.p) || { t: now, n: 0 }; if (now - r.t > 10000) { r.t = now; r.n = 0; } this.rates.set(m.p, r); if (++r.n > 120) return; // a flood stops here
+    if (m.o && m.o !== this.id) return; const d = JSON.parse(m.d), far = via === 'relay' || via === 'lan'; if (!far && !m.o) this.pass(text, via);
+    if (m.k === 'bye') { this.people.delete(m.f); this.drop(m.f); return this.hooks.event('people'); }
+    let who = this.people.get(m.f); const fresh = !who; if (!who) { if (this.people.size > 2000) return; this.people.set(m.f, who = { pub: m.p, near: 0, state: {}, since: now }); } if (who.pub !== m.p) return; who.at = now; if (!far) who.near = now;
+    if (m.k === 'hi') { if (!(who.t > m.t)) { who.t = m.t; who.state = d; this.hooks.event('people'); } if (fresh && !m.o) setTimeout(() => this.on && this.hello(m.f), Math.random() * 400); if (far) this.reach(m.f, m.p); }
+    else if (m.k === 'sig') await this.signal(m.f, m.p, d); else this.hooks.event(m.k, d, who, m.f, via);
+  }
+
+  // ---- direct connections
+  reach(id, pub) {
+    if (this.peers.has(id) || this.peers.size >= MAX_PEERS || !window.RTCPeerConnection) return; const t = this.tries.get(id) || { n: 0, at: 0 }; if (Date.now() - t.at < (t.n > 3 ? 180000 : 12000)) return;
+    if (this.id > id) return; t.n++; t.at = Date.now(); this.tries.set(id, t); const p = this.make(id, pub); // the lower id calls, so both never do
+    (async () => { await p.pc.setLocalDescription(await p.pc.createOffer()); await this.gathered(p.pc); for (let n = 0; n < 4 && this.on && this.peers.get(id) === p && p.pc.signalingState === 'have-local-offer'; n++) { await this.say('sig', { sdp: p.pc.localDescription }, id); await wait(3000 + n * 2000); } })()
+     .catch(() => this.drop(id, p));
+  }
+  gathered(pc) { return pc.iceGatheringState === 'complete' ? 0 : new Promise(r => { const t = setTimeout(r, 2500); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }); }); }
+  async signal(id, pub, d) {
+    if (d.sdp?.type === 'offer') { if (this.id < id) return; const old = this.peers.get(id); if (old?.up) return; if (old?.offer === d.sdp.sdp) { if (old.pc.signalingState === 'stable' && old.pc.localDescription) await this.say('sig', { sdp: old.pc.localDescription }, id); return; } if (old) this.drop(id, old); if (this.peers.size >= MAX_PEERS) return; const p = this.make(id, pub); p.offer = d.sdp.sdp; await p.pc.setRemoteDescription(d.sdp); await p.pc.setLocalDescription(); await this.gathered(p.pc); await this.say('sig', { sdp: p.pc.localDescription }, id); }
+    else if (d.sdp?.type === 'answer') { const p = this.peers.get(id); if (p && p.pub === pub && p.pc.signalingState === 'have-local-offer' && !p.up) await p.pc.setRemoteDescription(d.sdp); }
+  }
+  make(id, pub) {
+    const pc = new RTCPeerConnection({ iceServers: Settings.ice() }), p = { id, pub, pc, up: false, polite: this.id > id, streams: {} }; this.peers.set(id, p);
+    p.ctl = pc.createDataChannel('ctl', { negotiated: true, id: 0 }); p.bin = pc.createDataChannel('bin', { negotiated: true, id: 1 }); p.bin.binaryType = 'arraybuffer'; p.bin.bufferedAmountLowThreshold = 1 << 20;
+    p.ctl.onopen = () => { p.up = true; this.tries.delete(id); const w = this.people.get(id); if (w) w.near = Date.now(); this.hooks.event('up', null, null, id); this.hello(id); this.hooks.event('people'); };
+    p.ctl.onmessage = e => { if (typeof e.data === 'string') { const w = this.people.get(id); if (w) w.at = w.near = Date.now(); this.hear(e.data, id).catch(x => console.warn('peer', x)); } };
+    p.bin.onmessage = e => { if (e.data instanceof ArrayBuffer) this.hooks.event('bytes', e.data, null, id); };
+    p.ctl.onclose = () => this.drop(id, p); pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) this.drop(id, p); };
+    // once connected, adding a microphone or camera is agreed over the connection itself ("perfect negotiation")
+    pc.onnegotiationneeded = async () => { if (!p.up) return; try { p.making = true; await pc.setLocalDescription(); this.tell(id, { k: 'sdp', sdp: pc.localDescription }); } catch (e) { console.warn(e); } finally { p.making = false; } };
+    pc.onicecandidate = e => { if (p.up && e.candidate) this.tell(id, { k: 'ice', c: e.candidate }); };
+    pc.ontrack = e => this.hooks.event('track', e, null, id);
+    setTimeout(() => { if (!p.up) this.drop(id, p); }, 25000); return p;
+  }
+  async direct(id, m) {
+    const p = this.peers.get(id); if (!p) return;
+    if (m.k === 'sdp') { const clash = m.sdp.type === 'offer' && (p.making || p.pc.signalingState !== 'stable'); p.skip = !p.polite && clash; if (p.skip) return; await p.pc.setRemoteDescription(m.sdp); if (m.sdp.type === 'offer') { await p.pc.setLocalDescription(); this.tell(id, { k: 'sdp', sdp: p.pc.localDescription }); } }
+    else if (m.k === 'ice') { try { await p.pc.addIceCandidate(m.c); } catch (e) { if (!p.skip) throw e; } }
+    else this.hooks.event('direct', m, this.people.get(id) || { pub: p.pub, state: {} }, id);
+  }
+  drop(id, only) { const p = this.peers.get(id); if (!p || (only && p !== only)) return; this.peers.delete(id); const was = p.up; p.up = false; p.pc.close(); if (this.on && this.people.has(id)) setTimeout(() => this.on && this.people.has(id) && !this.peers.has(id) && (this.id < id ? this.reach(id, p.pub) : this.hello(id)), was ? 1000 : 12500); this.hooks.event('down', null, null, id); this.hooks.event('people'); }
+  prune() { const now = Date.now(); let n = 0; for (const [id, w] of this.people) if (!this.peers.get(id)?.up && now - w.at > 80000) { this.people.delete(id); n++; } for (const [i, t] of this.seen) if (now - t > 2 * SKEW) this.seen.delete(i); if (n) this.hooks.event('people'); }
+  /** Everybody here, once each, with their liveliest device. */
+  here() { const o = new Map(); for (const [id, w] of this.people) { const e = o.get(w.pub); if (!e || w.state.voice || (!e.state.voice && w.at > e.at)) o.set(w.pub, { ...w, id, direct: !!this.peers.get(id)?.up }); } return o; }
+}
+addEventListener('pagehide', () => { for (const s of globalThis.Spaces?.all || []) s.mesh.say('bye', {}); });

@@ -1,0 +1,56 @@
+/* Voice, video and screen sharing, straight between the people in the call. (MIT) */
+'use strict';
+const Calls = { now: null, muted: false, deaf: false, held: false, vol: {}, ctx: null, sound() { this.ctx ||= new AudioContext(); if (this.ctx.state === 'suspended') this.ctx.resume(); return this.ctx; } };
+/** Little tones for joining, leaving, messages and ringing. */
+const Beep = { play(notes, vol = .06) { if (!Settings.v.sounds) return; try { const c = Calls.sound(); let t = c.currentTime + .02; for (const [f, d] of notes) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + .02); t += d * .7; } } catch {} }, in: () => Beep.play([[440, .12], [660, .16]]), out: () => Beep.play([[560, .12], [390, .16]]), msg: () => Beep.play([[740, .1], [880, .12]], .04), ring: () => Beep.play([[523, .2], [659, .2], [784, .35]], .08) };
+
+class Call {
+  constructor(space) { this.space = space; this.at = null; this.mine = {}; this.theirs = new Map(); this.map = new Map(); this.senders = new Map(); this.levels = new Map(); }
+  state() { return { c: this.at, mute: Calls.muted, deaf: Calls.deaf, cam: !!this.mine.cam, screen: !!this.mine.screen, since: this.since }; }
+  /** Who's in a voice channel, by what they say about themselves. */
+  in(c) { return this.space.people().filter(p => p.on && (p.me ? this.at === c : p.voice?.c === c)); }
+  get peers() { return [...this.space.mesh.people].filter(([, w]) => w.state.voice?.c === this.at).map(([id]) => id); }
+  async mic() { const a = { echoCancellation: true, noiseSuppression: Settings.v.noise, autoGainControl: true, ...(Settings.v.mic ? { deviceId: { ideal: Settings.v.mic } } : {}) }; return navigator.mediaDevices.getUserMedia({ audio: a }); }
+  async join(c) {
+    if (this.at === c) return; if (!navigator.mediaDevices) throw new Error('This browser can\'t use a microphone here.'); if (Calls.now) await Calls.now.leave(); Calls.sound(); Calls.held = false; let m = null;
+    try { m = await this.mic(); } catch (e) { toast(e.name === 'NotAllowedError' ? 'The microphone isn\'t allowed, so you can listen but not talk. You can allow it in the browser\'s settings for this page.' : 'No microphone was found, so you can only listen.', null, 9000); }
+    this.at = c; this.since = Date.now(); Calls.now = this; if (m) { this.mine.mic = m; this.watch(Me.pub, m); } this.gate(); Beep.in(); await this.space.mesh.hello(); this.check(); tellAll('call');
+    if (this.space.dm && !this.peers.length) { this.ringing = setInterval(() => { if (this.peers.length || Date.now() - this.since > 45000) return clearInterval(this.ringing); this.space.mesh.say('ring', { c }, undefined, true); Beep.ring(); }, 3000); this.space.mesh.say('ring', { c }, undefined, true); Beep.ring(); }
+  }
+  async leave() { if (!this.at) return; clearInterval(this.ringing); this.at = null; if (Calls.now === this) Calls.now = null; for (const s of Object.values(this.mine)) s.getTracks().forEach(t => t.stop()); this.mine = {}; for (const id of [...this.senders.keys()]) this.part(id); for (const l of this.levels.values()) l.stop(); this.levels.clear(); this.theirs.clear(); Beep.out(); tellAll('call'); await this.space.mesh.hello(); }
+  /** Somebody's ringing in a conversation. */
+  rung(who, d) { if (!this.space.dm || who.pub !== this.space.d.with || this.at || Calls.now) return; clearTimeout(this.bell); const fresh = !this.ringer; this.ringer = d.c; this.bell = setTimeout(() => { this.ringer = null; tellAll('call'); }, 7000); if (Me.p.status !== 'busy') Beep.ring(); if (fresh) { tellAll('call'); tellAll('ringing', this.space); } }
+  decline() { this.ringer = null; clearTimeout(this.bell); tellAll('call'); }
+
+  /** Push to talk, mute and deafen all end here. */
+  gate() { const on = !Calls.muted && !Calls.deaf && (!Settings.v.ptt || Calls.held); this.mine.mic?.getAudioTracks().forEach(t => t.enabled = on); for (const [, s] of this.theirs) for (const a of s.players || []) a.muted = Calls.deaf; }
+  async show(what, opt = {}) {
+    if (this.mine[what]) { this.mine[what].getTracks().forEach(t => t.stop()); delete this.mine[what]; }
+    else {
+      let s; try { s = what === 'cam' ? await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 }, ...(Settings.v.cam ? { deviceId: { ideal: Settings.v.cam } } : {}) } }) : await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: opt.smooth ? 60 : 15 } }, audio: true }); } catch (e) { if (what === 'screen' && e.name === 'NotAllowedError') return; throw new Error(e.name === 'NotAllowedError' ? 'The camera isn\'t allowed. You can allow it in the browser\'s settings for this page.' : what === 'cam' ? 'No camera was found.' : 'This device can\'t share its screen.'); }
+      if (!this.at) { s.getTracks().forEach(t => t.stop()); return; } this.mine[what] = s; const v = s.getVideoTracks()[0]; if (what === 'screen') v.contentHint = opt.smooth ? 'motion' : 'detail'; v.onended = () => { if (this.mine[what] === s) { delete this.mine[what]; this.share(); } };
+    } this.share();
+  }
+  share() { for (const id of this.peers) this.sync(id); this.space.mesh.hello(); tellAll('call'); }
+  async swapMic() { if (!this.at) return; const s = await this.mic(); this.mine.mic?.getTracks().forEach(t => t.stop()); this.mine.mic = s; this.watch(Me.pub, s); this.gate(); this.share(); }
+
+  /** Makes one person's connection carry exactly what we're sharing now. */
+  sync(id) {
+    const p = this.space.mesh.peers.get(id); if (!p?.up) return; const have = this.senders.get(id) || new Map(); this.senders.set(id, have); const want = new Map(); if (this.at && this.peers.includes(id)) for (const [what, s] of Object.entries(this.mine)) for (const t of s.getTracks()) want.set(t, [what, s]);
+    this.space.mesh.tell(id, { k: 'tracks', map: Object.fromEntries(Object.entries(this.mine).map(([w, s]) => [s.id, w])) });
+    for (const [t, s] of have) if (!want.has(t)) { try { p.pc.removeTrack(s); } catch {} have.delete(t); }
+    for (const [t, [what, s]] of want) if (!have.has(t)) { const x = p.pc.addTrack(t, s); have.set(t, x); if (t.kind === 'video') setTimeout(() => { try { const q = x.getParameters(); if (q.encodings?.length) { q.encodings[0].maxBitrate = what === 'screen' ? 6e6 : Math.max(4e5, 2e6 / Math.max(1, this.peers.length / 2)); x.setParameters(q).catch(() => {}); } } catch {} }, 1500); }
+  }
+  part(id) { const p = this.space.mesh.peers.get(id); for (const s of this.senders.get(id)?.values() || []) try { p?.pc.removeTrack(s); } catch {} this.senders.delete(id); this.theirs.delete(id); this.levels.get(id)?.stop(); this.levels.delete(id); }
+  meet(id) { if (this.at) this.check(); }
+  lost(id) { this.senders.delete(id); this.theirs.delete(id); this.map.delete(id); this.levels.get(id)?.stop(); this.levels.delete(id); tellAll('call'); }
+  /** Compares who's in the channel with who we're connected to, whenever anybody comes or goes. */
+  check() { if (!this.at) { if (this.was !== undefined) this.was = undefined; return; } const now = new Set(this.peers); for (const id of now) { if (!this.senders.has(id)) this.sync(id); } for (const id of [...this.senders.keys()]) if (!now.has(id)) this.part(id); const k = [...now].sort().join(); if (this.was !== undefined && this.was !== k) { now.size > this.was.split(',').filter(Boolean).length ? Beep.in() : Beep.out(); } if (this.was !== k) { this.was = k; tellAll('call'); } }
+  names(id, map) { if (!map || typeof map !== 'object') return; this.map.set(id, map); tellAll('call'); }
+  track(id, e) {
+    const s = e.streams[0]; if (!s) return; const o = this.theirs.get(id) || { streams: new Map(), players: [] }; this.theirs.set(id, o); o.streams.set(s.id, s); if (e.track.kind === 'audio') this.watch(id, s); s.onremovetrack = () => { if (!s.getTracks().length) o.streams.delete(s.id); tellAll('call'); }; tellAll('call');
+  }
+  stream(id, what) { const o = this.theirs.get(id), m = this.map.get(id) || {}; for (const [sid, s] of o?.streams || []) if (m[sid] === what && s.getTracks().length) return s; return null; }
+  /** Lights somebody up while they talk. */
+  watch(id, stream) { this.levels.get(id)?.stop(); try { const c = Calls.sound(), src = c.createMediaStreamSource(stream), a = c.createAnalyser(), b = new Uint8Array(256); a.fftSize = 512; src.connect(a); let on = false, last = 0; const t = setInterval(() => { a.getByteTimeDomainData(b); let m = 0; for (const x of b) m = Math.max(m, Math.abs(x - 128)); const live = m > 7 && (id !== Me.pub || this.mine.mic?.getAudioTracks()[0]?.enabled); if (live) last = Date.now(); const now = Date.now() - last < 350; if (now !== on) { on = now; tellAll('talking', { call: this, id, on }); } }, 90); this.levels.set(id, { stop: () => { clearInterval(t); src.disconnect(); }, get on() { return on; } }); } catch {} }
+}

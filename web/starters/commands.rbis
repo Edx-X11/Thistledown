@@ -1,0 +1,33 @@
+// @name         Built-in commands
+// @description  The everyday commands that come with EDX Chat. Type / to see them.
+
+chat.command("roll", "Roll dice, such as 2d6") { |args|
+    let parts = (args == "" ? "1d6" : args).lower().split("d")
+    let n = parts[0] == "" ? 1 : int(parts[0])
+    let sides = int(parts[1])
+    if n < 1 or n > 20 or sides < 2 or sides > 1000 {
+        chat.toast("Up to 20 dice, with 2 to 1000 sides.")
+    } else {
+        let rolls = [1 + int(math.floor(math.random() * sides)) for i in 1..n]
+        return "🎲 {n}d{sides}: **{sum(rolls)}** ({rolls.map(r => str(r)).join(", ")})"
+    }
+}
+
+chat.command("flip", "Flip a coin") { |args|
+    math.random() < 0.5 ? "🪙 Heads" : "🪙 Tails"
+}
+
+chat.command("choose", "Pick one: /choose tea, coffee") { |args|
+    let options = [o.trim() for o in args.split(",") if o.trim() != ""]
+    if options.len() > 0 {
+        return "I pick **{options[int(math.floor(math.random() * options.len()))]}**"
+    }
+}
+
+chat.command("shrug", "¯\\_(ツ)_/¯") { |args|
+    "{args} `¯\\_(ツ)_/¯`"
+}
+
+chat.command("weather", "The weather now: /weather Glasgow") { |args|
+    weather.now(args == "" ? "Glasgow" : args)
+}

@@ -1,0 +1,13 @@
+// @name Glen
+// Hills on a clear day. It rains or snows here when it does in Glasgow.
+// Change the town to yours.
+
+mood.colors(bar: "#e4ece6", tab: "#f6f9f5", text: "#1f2f27", accent: "#3d6b52")
+mood.picture(:glen, seed: 21)
+
+let now = mood.weather("Glasgow")
+if now != null {
+    mood.greeting("{now.temp}° in Glasgow")
+    if now.sky == "rain" { mood.effect(:rain, 0.4) }
+    if now.sky == "snow" { mood.effect(:snow, 0.5) }
+}

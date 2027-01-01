@@ -1,0 +1,13 @@
+// @name Rainy Tower
+// A flat high up in a rainy city: grey by day, neon by night.
+
+mood.colors(bar: "#101527", tab: "#1c2340", text: "#dfe7fb", accent: "#ff7ac0", field: "#0a0d1a")
+
+if mood.night {
+    mood.picture(:city, sky: "#0b1024", low: "#3b2160", land: "#070912", light: "#ffb35c", seed: 11)
+} else {
+    mood.picture(:city, sky: "#39435f", low: "#8a7694", land: "#151a2b", light: "#ffd9a0", seed: 11)
+}
+
+mood.effect(:rain, 0.6)
+mood.sound(:rain, 0.25)

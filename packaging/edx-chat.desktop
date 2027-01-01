@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=EDX IRC & Chat
+Comment=Spaces, calls and files straight between friends, and IRC
+Exec=edx-chat %u
+Icon=edx-chat
+Categories=Network;Chat;IRCClient;InstantMessaging;
+MimeType=x-scheme-handler/edxchat;

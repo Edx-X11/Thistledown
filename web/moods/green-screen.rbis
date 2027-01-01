@@ -1,0 +1,7 @@
+// @name Green Screen
+// @author E_DX
+// A plain old terminal. No picture, no sound.
+
+mood.colors(bar: "#0a0f0a", tab: "#121a12", text: "#9dff9d", accent: "#3cff5a", page: "#050805")
+mood.greeting("READY.")
+mood.shortcuts(false)

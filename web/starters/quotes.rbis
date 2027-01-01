@@ -1,0 +1,20 @@
+// @name         Quotes
+// @description  Remembers good lines: /addquote something, then /quote.
+
+bot.name("Quotes")
+
+bot.command("addquote", "Save a line") { |m|
+    if m.args != "" {
+        store.set("quotes", store.get("quotes", []) + ["{m.args} (saved by {m.from})"])
+        m.react("✅")
+    }
+}
+
+bot.command("quote", "A saved line, picked at random") { |m|
+    let all = store.get("quotes", [])
+    if all.len() == 0 {
+        m.reply("Nothing saved yet. Try /addquote.")
+    } else {
+        m.reply("💬 " + all[int(math.floor(math.random() * all.len()))])
+    }
+}

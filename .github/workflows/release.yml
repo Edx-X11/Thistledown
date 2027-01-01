@@ -1,0 +1,28 @@
+name: Release
+# A new number in VERSION on main tests, builds and publishes everything by itself
+on:
+  push: { branches: [main], paths: [VERSION] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: release }
+jobs:
+  new:
+    runs-on: ubuntu-24.04
+    outputs: { go: '${{ steps.x.outputs.go }}', v: '${{ steps.x.outputs.v }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - id: x
+        run: v=$(cat VERSION); echo "v=$v" >> "$GITHUB_OUTPUT"; if gh release view "v$v" >/dev/null 2>&1; then echo "v$v is out already"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+        env: { GH_TOKEN: '${{ github.token }}' }
+  tests: { needs: new, if: needs.new.outputs.go, uses: ./.github/workflows/ci.yml }
+  publish:
+    needs: [new, tests]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - run: |
+          tools/build.sh; cd dist; sha256sum * > SHA256SUMS
+          gh release create "v$V" --target "$GITHUB_SHA" --title "EDX IRC & Chat $V" --notes-file "../docs/news/$V.md" *
+        env: { GH_TOKEN: '${{ github.token }}', V: '${{ needs.new.outputs.v }}' }

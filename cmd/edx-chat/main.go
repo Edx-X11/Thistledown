@@ -1,0 +1,170 @@
+// EDX IRC & Chat for computers. It serves the app to this device only and opens it in a window.
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/Edx-X11/EDX-Chat/internal/keyring"
+	"github.com/Edx-X11/EDX-Chat/internal/store"
+	"github.com/Edx-X11/EDX-Chat/internal/web"
+)
+
+var version = "dev"
+
+const help = `EDX IRC & Chat %s
+
+  edx-chat                open the app
+  edx-chat --tab          open it as an ordinary browser tab
+  edx-chat --serve        don't open anything, just print its address
+  edx-chat --folder X     keep everything in folder X (another folder is another person)
+  edx-chat edxchat:...    open an invite or a friend code
+  edx-chat --version
+`
+
+type running struct {
+	Address string `json:"address"`
+	Token   string `json:"token"`
+}
+
+func folder() (string, error) {
+	if d := os.Getenv("EDX_CHAT_FOLDER"); d != "" {
+		return filepath.Abs(d)
+	}
+	d, err := os.UserConfigDir()
+	return filepath.Join(d, "EDX Chat"), err
+}
+
+// tell passes a command to the EDX Chat that's already open for this folder.
+func tell(dir, cmd string, body any) error {
+	b, err := os.ReadFile(filepath.Join(dir, "running.json"))
+	if err != nil {
+		return err
+	}
+	var r running
+	if json.Unmarshal(b, &r) != nil || !strings.HasPrefix(r.Address, "127.0.0.1:") {
+		return errors.New("not open")
+	}
+	j, _ := json.Marshal(body)
+	q, err := http.NewRequest("POST", "http://"+r.Address+"/api/"+cmd, strings.NewReader(string(j)))
+	if err != nil {
+		return err
+	}
+	q.Header.Set("Content-Type", "application/json")
+	q.Header.Set("Authorization", "Bearer "+r.Token)
+	a, err := (&http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{Proxy: nil}}).Do(q)
+	if err != nil {
+		return err
+	}
+	a.Body.Close()
+	if a.StatusCode != 200 {
+		return errors.New("it said no")
+	}
+	return nil
+}
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		complain(err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	serve, tab, link := false, false, ""
+	dir, err := folder()
+	for i := 0; i < len(args); i++ {
+		switch a := args[i]; {
+		case a == "--serve":
+			serve = true
+		case a == "--tab":
+			tab = true
+		case a == "--version":
+			fmt.Println("EDX IRC & Chat " + version)
+			return nil
+		case a == "--help" || a == "-h":
+			fmt.Printf(help, version)
+			return nil
+		case a == "--folder" && i+1 < len(args):
+			i++
+			dir, err = filepath.Abs(args[i])
+		case strings.HasPrefix(strings.ToLower(a), "edxchat:"):
+			link = a
+		case strings.HasPrefix(a, "-psn_"): // Finder adds this on some Macs
+		default:
+			return fmt.Errorf("%q isn't something EDX Chat knows. Try --help", a)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	if link != "" && tell(dir, "link", map[string]string{"url": link}) == nil {
+		return nil
+	}
+	if tell(dir, "show", map[string]string{}) == nil { // one at a time per folder
+		return nil
+	}
+	key, where, err := keyring.Key(dir)
+	if err != nil {
+		return err
+	}
+	st, err := store.Open(dir, key)
+	if err != nil {
+		return err
+	}
+	s := web.New(st, web.Info{Version: version, Key: where})
+	s.Open = open
+	// the same address each time, so the browser remembers that the microphone and camera are allowed
+	last := "127.0.0.1:0"
+	if b, err := os.ReadFile(filepath.Join(dir, "address")); err == nil && strings.HasPrefix(string(b), "127.0.0.1:") {
+		last = string(b)
+	}
+	if s.Start(last) != nil {
+		if err := s.Start("127.0.0.1:0"); err != nil {
+			return err
+		}
+	}
+	os.WriteFile(filepath.Join(dir, "address"), []byte(s.Address()), 0o600)
+	now := filepath.Join(dir, "running.json")
+	b, _ := json.Marshal(running{s.Address(), s.Token})
+	if err := os.WriteFile(now, b, 0o600); err != nil {
+		return err
+	}
+	defer os.Remove(now)
+	if link != "" {
+		s.Link(link)
+	}
+	s.Show = func() {
+		if !serve {
+			window(s.URL(), tab)
+		}
+	}
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	if serve {
+		fmt.Println(s.URL())
+		<-stop
+		return nil
+	}
+	if window(s.URL(), tab) != nil {
+		fmt.Println("Open this in your browser: " + s.URL())
+	}
+	for { // stop once its window has been shut for a while
+		select {
+		case <-stop:
+			return nil
+		case <-time.After(5 * time.Second):
+			if s.Alone() > 90*time.Second {
+				return nil
+			}
+		}
+	}
+}

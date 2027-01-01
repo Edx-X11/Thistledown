@@ -1,0 +1,12 @@
+// @name         Away
+// @description  While this is on, tells people who mention you that you're away. Once every 10 minutes at most.
+
+var last = 0
+
+chat.on(:mention) { |m|
+    let now = chat.now / 60
+    if now - last >= 10 {
+        last = now
+        m.reply("I'm away just now. I'll read this when I'm back.")
+    }
+}

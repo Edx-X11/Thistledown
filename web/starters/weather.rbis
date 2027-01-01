@@ -1,0 +1,8 @@
+// @name         Weather
+// @description  A bot that tells anyone in the space the weather. No key needed: it asks Open-Meteo.
+
+bot.name("Weather")
+
+bot.command("forecast", "The weather now: /forecast Dresden") { |m|
+    m.reply("⛅ " + weather.now(m.args == "" ? "Glasgow" : m.args))
+}

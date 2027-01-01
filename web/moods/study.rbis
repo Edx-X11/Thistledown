@@ -1,0 +1,6 @@
+// @name The Study
+// Skeuomorphic, like apps used to be: stitched leather up top, and an oak desk with paper, a brass pen and tea.
+
+mood.colors(bar: "#4a2617", tab: "#6b3c25", text: "#fdeed6", accent: "#e9b75c", field: "#2a140b", page: "#2e180b")
+mood.picture(:leather, on: :bar)
+mood.picture(:desk)

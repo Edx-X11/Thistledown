@@ -1,0 +1,63 @@
+"""The harder cases: a third person passing on what they've kept, the version with no program behind it, GIFs, nicknames,
+voice messages and Thistle's Patch. python3 tests/more.py"""
+import base64, functools, http.server, os, shutil, subprocess, sys, tempfile, threading, time
+from playwright.sync_api import sync_playwright, expect
+here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); tmp = tempfile.mkdtemp(); fake = tmp + '/fake'; subprocess.run(['go', 'build', '-o', fake, './tests/fake'], cwd=here, check=True); R = 'ws://127.0.0.1:17778'; proc = subprocess.Popen([fake, '16668', '17778']); bad = []
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+web = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=here + '/web')); threading.Thread(target=web.serve_forever, daemon=True).start(); url = f'http://127.0.0.1:{web.server_port}/'
+def ok(name, f):
+    try: r = f(); good = r is None or bool(r)
+    except Exception as e: good, r = False, str(e)[:400]
+    print('ok  ' if good else 'BAD ', name, '' if good else r, flush=True); good or bad.append(name)
+def until(f, s=25):
+    end = time.time() + s
+    while time.time() < end:
+        if f(): return True
+        time.sleep(.2)
+    return False
+# a GIF with two frames, 32 by 32
+def lzw(c): # clears after every pixel pair, so codes stay 3 bits
+    bits = []
+    for i in range(1024):
+        if i % 2 == 0: bits += [4]
+        bits += [c]
+    bits += [5]; v = 0
+    for i, b in enumerate(bits): v |= b << (3 * i)
+    return v.to_bytes((3 * len(bits) + 7) // 8, 'little')
+def chunks(b): return b''.join(bytes([len(b[i:i + 255])]) + b[i:i + 255] for i in range(0, len(b), 255)) + b'\0'
+def gif():
+    f = lambda c: b'\x21\xf9\x04\x04\x0a\x00\x00\x00\x2c\0\0\0\0\x20\0\x20\0\0\x02' + chunks(lzw(c)); return b'GIF89a\x20\0\x20\0\x80\0\0\xe7\xa3\xad\x16\x0c\x12\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0' + f(0) + f(1) + b'\x3b'
+G = base64.b64encode(gif()).decode()
+try:
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns']); errs = []; ctx = {}
+        def person(n, first=True):
+            c = ctx.get(n) or b.new_context(permissions=['microphone', 'camera']); ctx[n] = c; c.add_init_script(f"addEventListener('DOMContentLoaded', () => {{ PatchRelay.RELAYS.splice(0, 99, '{R}'); Patch.TRACKERS.splice(0, 99); }})"); p = c.new_page(); p.on('pageerror', lambda e: errs.append(f'{n}: {e}')); p.goto(url)
+            if first: p.get_by_placeholder('What should people call you?').fill(n); p.get_by_role('button', name='Start', exact=True).click()
+            expect(p.locator('body[data-ready=yes]')).to_be_attached(timeout=15000); return p
+        A, B = person('Morag'), person('Callum'); ok('works as a plain web page', lambda: A.evaluate('!Store.core'))
+        A.evaluate("async () => { const s = await Spaces.create('Three of us'); UI.go(s); }"); inv = A.evaluate('Spaces.invite(Spaces.spaces[0])'); join = "async u => { UI.go(await Spaces.join(Spaces.parse(u).join)); }"; B.evaluate(join, inv); say = lambda p, t: p.evaluate("t => Spaces.spaces[0].send(Spaces.spaces[0].chans[0].id, { text: t })", t); has = lambda p, t: p.evaluate("t => Spaces.spaces[0].chans.some(c => Spaces.spaces[0].list(c.id).some(m => m.text === t))", t)
+        ok('A and B connect', lambda: until(lambda: A.evaluate("[...Spaces.spaces[0].mesh.peers.values()].some(p => p.up)")))
+        for i in range(30): say(A, f'line {i}')
+        A.evaluate("async g => { const s = Spaces.spaces[0], u = Uint8Array.from(atob(g), c => c.charCodeAt(0)), f = new File([u], 'wave.gif', { type: 'image/gif' }); Me.p.av = await Files.pic(f, 128); await Me.save(); s.d.nick = 'Mo'; await s.introduce(); await s.send(s.chans[0].id, { text: 'with a file', files: [{ ...await Files.add(f), ...await Files.look(f) }] }); await s.write('emoji', '', { name: 'wiggle', pic: await Files.pic(f, 64, 6000) }); }", G)
+        ok('B has it all', lambda: until(lambda: has(B, 'line 29') and has(B, 'with a file'))); ok('the GIF moves over too', lambda: until(lambda: B.evaluate("async () => { const f = Spaces.spaces[0].list(Spaces.spaces[0].chans[0].id).flatMap(m => m.files)[0]; return f && await Files.have(f.root); }")))
+        ok('nickname in this space only', lambda: until(lambda: B.evaluate("(() => { const s = Spaces.spaces[0], p = s.people().find(p => !p.me); return p.name === 'Mo' && s.profile(p.pub).name === 'Morag'; })()"))); ok('a GIF for a profile picture moves', lambda: until(lambda: B.evaluate("[...document.querySelectorAll('#people img.face')].some(i => i.src.startsWith('blob:'))")))
+        A.close(); time.sleep(1); C = person('Isla'); C.evaluate(join, inv); ok('C gets A\'s messages from B while A is away', lambda: until(lambda: has(C, 'line 0') and has(C, 'line 29'))); ok('and A\'s file as well', lambda: until(lambda: C.evaluate("async () => { const f = Spaces.spaces[0].list(Spaces.spaces[0].chans[0].id).flatMap(m => m.files)[0]; return !!f && await Files.have(f.root); }")))
+        ok('C can see who the owner is', lambda: C.evaluate("Spaces.spaces[0].level(Spaces.spaces[0].d.owner) === 3 && Spaces.spaces[0].state.name === 'Three of us'")); say(C, 'hello from C'); A = person('Morag', False); ok('A comes back and catches up', lambda: until(lambda: has(A, 'hello from C'))); ok('three people, all joined up', lambda: until(lambda: all(p.evaluate("[...Spaces.spaces[0].mesh.peers.values()].filter(p => p.up).length") == 2 for p in (A, B, C)), 40))
+        same = "(() => { const s = Spaces.spaces[0]; return [...s.events.keys()].sort().join().length + ':' + [...s.days.values()].map(d => d.x).join(); })()"; ok('all three have exactly the same list', lambda: until(lambda: len({p.evaluate(same) for p in (A, B, C)}) == 1))
+        # three in one call
+        for p in (A, B, C): p.evaluate("async () => { const s = Spaces.spaces[0]; await s.call.join(s.chans.find(c => c.type === 'voice').id); await s.call.show('cam'); }")
+        ok('a video call with three', lambda: until(lambda: all(p.evaluate("Calls.now.peers.filter(id => Calls.now.stream(id, 'cam') && Calls.now.stream(id, 'mic')).length") == 2 for p in (A, B, C)), 40))
+        for p in (A, B, C): p.evaluate('Calls.now.leave()')
+        ok('the camera is off afterwards', lambda: until(lambda: all(p.evaluate("[...Spaces.spaces[0].mesh.peers.values()].every(p => p.pc.getSenders().every(s => !s.track))") for p in (A, B, C))))
+        # emoji from one space in another place
+        B.evaluate("async () => { const s = await Spaces.create('Elsewhere'); UI.go(s); }"); B.locator('#text').fill('see :wiggle:'); B.keyboard.press('Enter'); ok('an emoji works outside its own space', lambda: expect(B.locator('.msg .emo[alt=":wiggle:"]')).to_be_visible(timeout=8000))
+        # voice message
+        B.evaluate('UI.go(Spaces.spaces[0])'); B.get_by_role('button', name='Record a voice message').click(); time.sleep(1.5); B.get_by_role('button', name='Stop recording').click(); expect(B.locator('#queue .item')).to_be_visible(); B.keyboard.press('Escape'); B.locator('#composer').get_by_role('button', name='Send').click(); A.evaluate('UI.go(Spaces.spaces[0])'); ok('a voice message arrives and plays', lambda: until(lambda: A.evaluate("[...document.querySelectorAll('.file.audio audio')].some(a => a.readyState > 0)")))
+        # Thistle: its own room code, with an identity of its own
+        A.evaluate("async () => { const r = await PatchRooms.join('#coding'); UI.go(PatchRooms, r.id); }"); B.evaluate("async () => { const m = new Map(), me = await Patch.Identity.load({ get: async k => m.get(k), set: async (k, v) => m.set(k, v) }); me.nick = 'thistler'; window.T = new Patch.Room('#coding', '', me); window.heard = []; T.addEventListener('message', e => heard.push(e.detail.text)); await T.join(); }")
+        ok('people in Thistle turn up in the room', lambda: until(lambda: A.evaluate("PatchRooms.people('#coding').some(p => p.name === 'thistler')"), 30)); B.evaluate("T.say('msg', 'hi from the browser')"); ok('and can be heard', lambda: until(lambda: A.evaluate("PatchRooms.list('#coding').some(m => m.text === 'hi from the browser')"))); A.locator('#text').fill('hi from EDX Chat'); A.keyboard.press('Enter'); ok('and hear us', lambda: until(lambda: B.evaluate("heard.includes('hi from EDX Chat')")))
+        ok('no errors', lambda: not errs or '\n'.join(errs[:6]) and False); [print('    ', e) for e in errs[:8]]; b.close()
+finally: proc.kill(); shutil.rmtree(tmp, ignore_errors=True)
+print('\nAll good' if not bad else f'\n{len(bad)} to fix: ' + ', '.join(bad)); sys.exit(bool(bad))

@@ -1,0 +1,7 @@
+// @name Night Drive
+// @author E_DX
+// An empty road under a green sun.
+
+mood.colors(bar: "#06140f", tab: "#0d2219", text: "#dcffee", accent: "#4dffa6")
+mood.picture(:grid, sky: "#03100b", low: "#1fb877", land: "#020a07", light: "#7dffc4", seed: 3)
+mood.sound(:hum, 0.25)

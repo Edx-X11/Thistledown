@@ -1,0 +1,8 @@
+// @name Campfire
+// @author E_DX
+// Stars above, a fire beside you. Darker after ten.
+
+mood.colors(bar: "#1a1210", tab: "#2a1c17", text: "#f6e4d3", accent: "#ff9a4d")
+mood.picture(:stars, sky: "#0b0a12", low: "#4a2416", land: "#0a0706", light: "#ffe9c9", seed: 9)
+mood.sound(:fire, 0.35)
+if mood.hour >= 22 { mood.dim(0.25) }

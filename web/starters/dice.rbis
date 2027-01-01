@@ -1,0 +1,16 @@
+// @name         Dice
+// @description  A bot that rolls dice for everyone in the space.
+
+bot.name("Dice")
+
+bot.command("dice", "Roll dice for everyone, such as /dice 2d6") { |m|
+    let parts = (m.args == "" ? "1d6" : m.args).lower().split("d")
+    let n = int(parts[0])
+    let sides = int(parts[1])
+    if n >= 1 and n <= 20 and sides >= 2 and sides <= 1000 {
+        let rolls = [1 + int(math.floor(math.random() * sides)) for i in 1..n]
+        m.reply("🎲 {m.from} rolled **{sum(rolls)}** ({rolls.map(r => str(r)).join(", ")})")
+    } else {
+        m.reply("Up to 20 dice, with 2 to 1000 sides.")
+    }
+}

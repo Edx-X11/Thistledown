@@ -1,0 +1,15 @@
+// @name         Welcome
+// @description  Answers a hello once for each person, and keeps count.
+
+bot.name("Welcome")
+
+bot.on(:message) { |m|
+    let first = m.text.lower()
+    if first.starts_with("hi") or first.starts_with("hello") {
+        let met = store.get("met", [])
+        if !(m.from in met) {
+            store.set("met", met + [m.from])
+            m.reply("Welcome, **{m.from}**! You're number {met.len() + 1} to say hello.")
+        }
+    }
+}

@@ -1,0 +1,10 @@
+**[EDX IRC & Chat](Home)**
+
+- [Getting started](Getting-Started)
+- [Spaces](Spaces)
+- [Friends and calls](Friends-and-Calls)
+- [IRC](IRC)
+- [Bots and scripts](Bots-and-Scripts)
+- [Privacy and security](Privacy-and-Security)
+- [How it works](How-It-Works)
+- [Troubleshooting](Troubleshooting)

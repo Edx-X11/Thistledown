@@ -1,0 +1,6 @@
+// @name Harbour
+// The sea at dusk, with waves in the background.
+
+mood.colors(bar: "#13233a", tab: "#1d3350", text: "#f3e6da", accent: "#f0a98c")
+mood.picture(:sea, seed: 4)
+mood.sound(:sea, 0.25)

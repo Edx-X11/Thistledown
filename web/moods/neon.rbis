@@ -1,0 +1,7 @@
+// @name Neon Grid
+// An 80s horizon. The sun changes colour through the day.
+
+let suns = ["#ff5fa2", "#ff8a5c", "#c86bff", "#5c9dff"]
+mood.colors(bar: "#150c30", tab: "#231447", text: "#efe6ff", accent: "#38e1ff")
+mood.picture(:grid, low: suns[mood.hour / 6])
+mood.sound(:hum, 0.2)

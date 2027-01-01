@@ -1,0 +1,85 @@
+<p align="center"><img src="docs/icon.png" alt="EDX IRC &amp; Chat icon" width="96"></p>
+
+<h1 align="center">EDX IRC & Chat</h1>
+
+<p align="center"><b>Spaces, calls and files that go straight between friends. IRC lives here too.</b><br>
+Themed with <a href="https://github.com/Edx-X11/E_DX-Rose">E_DX Rose</a>, scripted in <a href="https://script.etworks.xyz/">RBIScript</a>, with the Patch from <a href="https://github.com/Edx-X11/Thistle">Thistle</a>.</p>
+
+<p align="center"><img src="docs/space.png" alt="A space with channels, a picture, a shared file and a dice bot" width="820"></p>
+
+## What's in it
+
+- **Spaces.** Channels, roles, pins, replies, reactions and invites, laid out the way you're used to. A space lives on its members' devices, so there's no server to rent.
+- **Calls.** Voice channels, video and screen sharing with sound, in spaces and with friends.
+- **Media.** Pictures, GIFs, video, music, voice messages and any file up to 4 GB. Big ones come from several people at once.
+- **Friends.** Private chats and calls, encrypted with a key only the two of you can work out.
+- **IRC.** TLS, SASL, server history, typing, replies and reactions where the network has them, channel browsing, nick colours and mIRC formatting.
+- **The Patch.** The same open rooms as people in Thistle and Thistle Mail.
+- **Profiles.** GIF pictures, two-colour themes, bios, a badge for your years here, and a nickname for each space.
+- **Emoji.** Make your own for a space, moving ones too, and use them anywhere.
+- **Bots and commands** in RBIScript. Six are ready to switch on. [Write one](wiki/Bots-and-Scripts.md)
+- **Moods.** Thistle's looks, and your own.
+
+| | |
+|---|---|
+| <img src="docs/call.png" alt="A video call in a voice channel"> | <img src="docs/irc.png" alt="An IRC channel"> |
+| **Calls** in a voice channel | **IRC** in the same window |
+| <img src="docs/profile.png" alt="A profile with a colour theme and badges"> | <img src="docs/mood.png" alt="The Rainy Tower mood"> |
+| **Profiles** with a theme and badges | **Moods** from Thistle |
+
+## Good to know
+
+Having no server is the point, and it has a price:
+
+- **Two people need to be online at the same time** for messages to pass between them. Anyone else in the space who was there passes them on too.
+- **Files and calls need a direct connection.** Most home networks allow one. Where they don't, text still arrives through a relay, and a TURN server of your own fixes the rest.
+- **People you connect to can see your IP address**, which shows roughly where you are.
+- **Calls suit small groups**, since everyone sends to everyone. Video has been tested with three.
+- **Nobody can reset your account.** Save a backup.
+- **Removing someone hides them and cuts them off, but they still have the invite.** [What that means](wiki/Privacy-and-Security.md)
+- **It isn't Discord's network.** Discord accounts, servers and bots don't connect to it.
+
+The encryption uses standard parts, but nobody outside the project has reviewed how they're put together.
+
+## Where it runs
+
+| System | How |
+|---|---|
+| Windows 10 and 11, macOS 13+, Linux, FreeBSD | The program. It opens as its own window in Chrome, Edge, Brave or Chromium, or as a tab in your usual browser |
+| Android, iPhone and everything else | The web version, which has everything except ordinary IRC servers and finding people on a local network |
+
+The tests run on Linux with Chromium. [What has been tried where](wiki/Getting-Started.md#what-has-been-tried)
+
+## Build it
+
+You need [Go](https://go.dev/) 1.24 or newer. There are no other dependencies.
+
+```sh
+go build ./cmd/edx-chat && ./edx-chat
+```
+
+`tools/build.sh` makes every download and `tools/site.sh` the web version. To try it with yourself, open a second person with `./edx-chat --folder /tmp/someone-else`.
+
+## How it's put together
+
+```mermaid
+flowchart LR
+  subgraph You["Your device"]
+    W["Window: chat, calls, RBIScript"] <--> E["Program, in Go"]
+    E <--> D[("Encrypted folder")]
+  end
+  W <-->|"WebRTC: messages, files, voice, video"| F["Friends"]
+  W -.->|"sealed introductions"| R["Public Nostr relays"]
+  E -.->|"sealed introductions"| L["Your local network"]
+  E <-->|"TLS"| I["IRC networks"]
+```
+
+[How it works](wiki/How-It-Works.md), step by step.
+
+## The guide
+
+[Getting started](wiki/Getting-Started.md) · [Spaces](wiki/Spaces.md) · [Friends and calls](wiki/Friends-and-Calls.md) · [IRC](wiki/IRC.md) · [Bots and scripts](wiki/Bots-and-Scripts.md) · [Privacy and security](wiki/Privacy-and-Security.md) · [How it works](wiki/How-It-Works.md) · [When something goes wrong](wiki/Troubleshooting.md)
+
+## Licence
+
+[MPL 2.0](LICENSE), like Thistle. Files marked MIT may also be used under MIT. The fonts are under the OFL. Made by [Maddie/Matta (E_DX)](https://maddie.etworks.xyz/) for RBIndustries.
