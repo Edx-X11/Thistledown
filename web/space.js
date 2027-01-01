@@ -133,7 +133,7 @@ class Space {
   // ---- with the others
   on(k, x, who, id, via) {
     if (k === 'people') { if (this.mesh.people.size) { this.d.met = Date.now(); this.noted ||= setTimeout(() => { this.noted = 0; Spaces.save(); }, 5000); } this.call.check(); return tellAll('people', this); }
-    if (k === 'up') { const days = {}; for (const [d, v] of this.days) days[d] = v.x; this.mesh.tell(id, { k: 'days', days }); this.call.meet(id); return; }
+    if (k === 'up') { this.compare(id); this.call.meet(id); return; }
     if (k === 'down') return this.call.lost(id);
     if (k === 'track') return this.call.track(id, x);
     if (k === 'bytes') return Files.bytesIn(id, x);
@@ -146,17 +146,21 @@ class Space {
     if (k === 'want' && Number.isFinite(x.since) && Date.now() - (who.helped || 0) > 12000) { who.helped = Date.now(); return this.help(id, Math.max(x.since, Date.now() - 7 * 864e5)); }
     if (k === 'batch' && Array.isArray(x.ev)) return this.take(x.ev, null);
   }
+  /** Tells people what we have, one number for each day, so either side can see what it's missing. Again every few minutes, in case something got lost. */
+  compare(id) { const days = {}; for (const [d, v] of this.days) days[d] = v.x; for (const i of id ? [id] : this.mesh.peers.keys()) this.mesh.tell(i, { k: 'days', days }); }
   async help(id, since) { const e = [...this.events.values()].filter(e => e.t > since || RULES.includes(e.k) || e.k === 'profile').sort((a, b) => a.t - b.t).slice(-400); let part = [], n = 0; const go = async () => { await this.mesh.say('batch', { ev: part }, id); part = []; n = 0; await wait(600); }; for (const x of e) { const l = x.b.length + 400; if (n + l > 22000 && part.length) await go(); part.push(x); n += l; } if (part.length) await go(); }
   /** Called now and then for people only a relay can reach. */
   farSync() { const now = Date.now(); for (const [id, w] of this.mesh.people) if (!this.mesh.peers.get(id)?.up && now - w.since > 9000 && !this.waiting.has(id)) { this.waiting.set(id, now); let last = 0; for (const e of this.events.values()) if (e.a !== Me.pub && e.t > last) last = e.t; this.mesh.say('want', { since: last ? last - 36e5 : 0 }, id); } }
   async direct(m, who, id) {
-    if (m.k === 'days' && m.days && typeof m.days === 'object') { for (const d of new Set([...Object.keys(m.days).map(Number), ...this.days.keys()])) { const mine = this.days.get(d); if (Number.isInteger(d) && m.days[d] !== mine?.x && m.days[d] !== undefined) this.mesh.tell(id, { k: 'ids', day: d, ids: (mine?.ids || []).map(i => i.slice(0, 12)) }); else if (m.days[d] === undefined && mine) this.give(id, mine.ids); } return; }
-    if (m.k === 'ids' && Array.isArray(m.ids)) { const has = new Set(m.ids); return this.give(id, (this.days.get(m.day)?.ids || []).filter(i => !has.has(i.slice(0, 12)))); }
+    if (m.k === 'days' && m.days && typeof m.days === 'object') { for (const d of new Set([...Object.keys(m.days).map(Number), ...this.days.keys()])) { const mine = this.days.get(d); if (Number.isInteger(d) && m.days[d] !== mine?.x && m.days[d] !== undefined) this.ids(id, d, mine?.ids || []); else if (m.days[d] === undefined && mine) this.give(id, mine.ids); } return; }
+    if (m.k === 'ids' && Array.isArray(m.ids)) { const has = new Set(m.ids), p = typeof m.p === 'string' ? m.p : ''; return this.give(id, (this.days.get(m.day)?.ids || []).filter(i => i.startsWith(p) && !has.has(i.slice(0, 12)))); }
     if (m.k === 'evs' && Array.isArray(m.ev)) return this.take(m.ev, id);
     if (m.k === 'tracks') return this.call.names(id, m.map, m.watch);
     return Files.asked(this, id, m);
   }
-  give(id, ids) { let part = [], n = 0; const go = () => { this.mesh.tell(id, { k: 'evs', ev: part }); part = []; n = 0; }; for (const i of ids) { const e = this.events.get(i); part.push(e); n += e.b.length + 400; if (n > 90000) go(); } if (part.length) go(); }
+  /** What we have from one day. A very busy day goes in parts, as one message can only be so long. */
+  ids(id, day, l) { const n = l.length > 5000 ? l.length > 80000 ? 2 : 1 : 0, by = new Map(n ? Array.from({ length: 16 ** n }, (_, i) => [i.toString(16).padStart(n, '0'), []]) : [['', []]]); for (const i of l) by.get(i.slice(0, n)).push(i.slice(0, 12)); for (const [p, ids] of by) this.mesh.pour(id, { k: 'ids', day, ids, ...(p ? { p } : {}) }); }
+  give(id, ids) { let part = [], n = 0; const go = () => { const l = part; this.mesh.pour(id, () => ({ k: 'evs', ev: l.map(i => this.events.get(i)) })); part = []; n = 0; }; for (const i of ids) { part.push(i); n += this.events.get(i).b.length + 400; if (n > 60000) go(); } if (part.length) go(); }
   async take(l, from) {
     const good = []; for (const e of l.slice(0, 2000)) if (await this.check(e).catch(() => false)) { const c = { i: e.i, c: e.c, k: e.k, a: e.a, t: e.t, b: e.b, s: e.s }; if (this.keep(c)) good.push(c); }
     if (from && good.length) for (const [id, p] of this.mesh.peers) if (id !== from && p.up) this.mesh.tell(id, { k: 'evs', ev: good });
@@ -170,7 +174,7 @@ const Spaces = {
   async load() {
     for (const d of await Store.load('spaces', [])) this.all.push(new Space(d)); await Promise.all(this.all.map(s => s.open().catch(oops))); for (const s of this.all) s.introduce().catch(oops);
     this.inbox = new Line('inbox:' + Me.pub, t => this.knock(t).catch(() => {})); await this.inbox.start();
-    setInterval(() => { for (const s of this.all) { if (s.dm && s.d.state === 'asked' && !s.mesh.people.size) this.ask(s); s.farSync(); } }, 15000);
+    let turn = 0; setInterval(() => { turn++; for (const s of this.all) { if (turn % 16 === 0) s.compare(); if (s.dm && s.d.state === 'asked' && !s.mesh.people.size) this.ask(s); s.farSync(); } }, 15000);
   },
   save() { return Store.save('spaces', this.all.map(s => s.d)); }, get: id => Spaces.all.find(s => s.id === id), get spaces() { return this.all.filter(s => !s.dm); }, get dms() { return this.all.filter(s => s.dm); },
   async begin(d) { const s = new Space(d); this.all.push(s); await this.save(); await s.open(); await s.introduce(); tellAll('spaces'); return s; },

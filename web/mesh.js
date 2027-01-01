@@ -53,6 +53,9 @@ class Mesh {
   /** Only for somebody directly connected, who has already proved who they are. */
   tell(id, m) { const p = this.peers.get(id); return !!p?.up && this.put(p, JSON.stringify(m)); }
 
+  /** For a lot at once: waits until the last part has gone, so nothing is dropped and calls and new messages aren't held up. */
+  pour(id, m) { const p = this.peers.get(id); if (!p?.up) return; p.pouring = (p.pouring || Promise.resolve()).then(async () => { while (p.up && p.ctl.bufferedAmount > 131072) await new Promise(r => { const t = setTimeout(f, 2000); function f() { clearTimeout(t); p.ctl.removeEventListener('bufferedamountlow', f); r(); } p.ctl.addEventListener('bufferedamountlow', f); }); if (p.up) this.tell(id, typeof m === 'function' ? m() : m); }).catch(e => console.warn('pour', e)); }
+
   async hear(text, via) {
     if (!this.on || text.length > 250000) return; const m = tame(text); if (!plainObj(m)) return;
     if (m.i === undefined) return this.peers.get(via)?.up && this.direct(via, m);
@@ -96,7 +99,7 @@ class Mesh {
   }
   make(id, pub) {
     const pc = new RTCPeerConnection({ iceServers: Settings.ice(), iceTransportPolicy: Settings.v.hide && Settings.v.turn?.urls ? 'relay' : 'all' }), p = { id, pub, pc, up: false, polite: this.id > id, streams: {} }; this.peers.set(id, p);
-    p.ctl = pc.createDataChannel('ctl', { negotiated: true, id: 0 }); p.bin = pc.createDataChannel('bin', { negotiated: true, id: 1 }); p.bin.binaryType = 'arraybuffer'; p.bin.bufferedAmountLowThreshold = 1 << 20;
+    p.ctl = pc.createDataChannel('ctl', { negotiated: true, id: 0 }); p.bin = pc.createDataChannel('bin', { negotiated: true, id: 1 }); p.bin.binaryType = 'arraybuffer'; p.bin.bufferedAmountLowThreshold = 1 << 20; p.ctl.bufferedAmountLowThreshold = 65536;
     p.ctl.onopen = () => { p.up = true; this.tries.delete(id); const w = this.people.get(id); if (w) w.near = Date.now(); this.hooks.event('up', null, null, id); this.hello(id); this.hooks.event('people'); };
     p.ctl.onmessage = e => { if (typeof e.data === 'string') { const w = this.people.get(id); if (w) w.at = w.near = Date.now(); this.hear(e.data, id).catch(x => console.warn('peer', x)); } };
     p.bin.onmessage = e => { if (e.data instanceof ArrayBuffer) this.hooks.event('bytes', e.data, null, id); };

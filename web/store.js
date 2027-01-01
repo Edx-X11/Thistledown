@@ -5,7 +5,8 @@
 const Shell = globalThis.TDShell ? { send: o => TDShell.post(JSON.stringify(o)) } : null;
 const Store = (() => {
   let core = false, info = { version: 'web', platform: 'web', key: 'browser' }, db = null, link = '', stay = null;
-  const post = async (name, body = {}) => { if (name === 'open' && Shell) return Shell.send({ op: 'open', url: body.url }); let r; try { r = await fetch('api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); } catch { throw new Error('Thistledown has stopped. Close this window and open it again.'); } const j = await r.json().catch(() => null); if (!r.ok) throw new Error(j?.error || 'Something went wrong.'); return j; };
+  let closing = false; const keep = body => ({ body, ...(closing && body.length < 60000 ? { keepalive: true } : {}) }); // what was said just before the window closed still has to be kept
+  const post = async (name, body = {}) => { if (name === 'open' && Shell) return Shell.send({ op: 'open', url: body.url }); let r; try { r = await fetch('api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, ...keep(body = JSON.stringify(body)) }); } catch { throw new Error('Thistledown has stopped. Close this window and open it again.'); } const j = await r.json().catch(() => null); if (!r.ok) throw new Error(j?.error || 'Something went wrong.'); return j; };
   const idb = (store, mode, f) => new Promise((ok, no) => { const t = db.transaction(store, mode), q = f(t.objectStore(store)); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(new Error(t.error?.name === 'QuotaExceededError' ? 'This browser has no room left for Thistledown.' : 'The browser couldn\'t save that.')); });
   async function open() {
     if (document.querySelector('meta[name=edx-core]')?.content !== 'no') try { const s = await post('start'); if (s?.info) { core = true; info = s.info; link = s.link; stay = s.stay; } } catch {}
@@ -20,7 +21,7 @@ const Store = (() => {
   const waiting = new Map(); let going = Promise.resolve();
   const flush = () => { clearTimeout(flush.t); flush.t = 0; for (const [k, l] of waiting) { waiting.delete(k); going = going.then(() => put(k, l)).catch(oops); } return going; };
   const add = (key, line) => { const l = waiting.get(key) || []; l.push(line); waiting.set(key, l); if (!flush.t) flush.t = setTimeout(flush, 150); };
-  addEventListener('pagehide', flush);
+  addEventListener('pagehide', () => { closing = true; clearTimeout(flush.t); flush.t = 0; for (const [k, l] of waiting) { waiting.delete(k); put(k, l).catch(() => {}); } }); addEventListener('pageshow', () => closing = false);
   const piece = { put: async (root, i, b) => { if (!core) return idb('blobs', 'readwrite', s => s.put(b, `${root}/${i}`)); const r = await fetch(`blob/${root}/${i}`, { method: 'PUT', body: b }); if (!r.ok) throw new Error(await r.text()); }, get: async (root, i) => { if (!core) return await idb('blobs', 'readonly', s => s.get(`${root}/${i}`)) ?? null; const r = await fetch(`blob/${root}/${i}`); return r.status === 200 ? new Uint8Array(await r.arrayBuffer()) : null; }, drop: async (root, i) => core ? fetch(`blob/${root}/${i}`, { method: 'DELETE' }) : idb('blobs', 'readwrite', s => s.delete(`${root}/${i}`)) };
   return { open, load, save, log: async k => { await flush(); return log(k); }, add, forget: async k => { waiting.delete(k); await flush(); return forget(k); }, flush, piece, post, get core() { return core; }, get mobile() { return core && (info.platform === 'android' || info.platform === 'ios'); }, get info() { return info; }, get link() { return link; }, get stay() { return stay; } };
 })();
