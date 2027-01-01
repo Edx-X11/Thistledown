@@ -10,6 +10,7 @@
 - [Rich presence](Rich-Presence)
 - [Game servers](Game-Servers)
 - [Keeper](Keeper)
+- [Badges](Badges)
 - [Profile styles](Profile-Styles)
 - [Themes](Themes)
 - [Bots and scripts](Bots-and-Scripts)

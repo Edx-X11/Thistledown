@@ -21,10 +21,10 @@ import (
 
 var version = "dev"
 
-// isLink reports whether a is an invite or friend code, as a web link or a thistledown: one.
+// isLink reports whether a is an invite, friend code or badge, as a web link or a thistledown: one.
 func isLink(a string) bool {
 	l := strings.ToLower(a)
-	return strings.HasPrefix(l, "thistledown:") || strings.HasPrefix(l, "https://") && (strings.Contains(l, "#join/") || strings.Contains(l, "#friend/"))
+	return strings.HasPrefix(l, "thistledown:") || strings.HasPrefix(l, "https://") && (strings.Contains(l, "#join/") || strings.Contains(l, "#friend/") || strings.Contains(l, "#badge/"))
 }
 
 const help = `Thistledown %s

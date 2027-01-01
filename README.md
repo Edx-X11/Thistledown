@@ -29,7 +29,7 @@ Thistledown is the fluff that carries a thistle's seeds from place to place on t
 - **Connections.** Your domain, GitHub, Steam, VRChat, Minecraft and more on your profile. Domains, GitHub and Bluesky can be proved.
 - **Threads**, so a side topic doesn't bury the channel.
 - **The Patch.** The same open rooms as people in Thistle and Thistle Mail.
-- **Profiles.** GIF pictures, two-colour themes, bios, a badge for your years here, and a nickname for each space.
+- **Profiles.** GIF pictures, two-colour themes, bios, badges you make yourself or are given, one for your years here, and a nickname for each space.
 - **Emoji.** Make your own for a space, moving ones too, and use them anywhere.
 - **Bots and commands** in RBIScript. Six are ready to switch on. [Write one](wiki/Bots-and-Scripts.md)
 - **Themes.** Thistle's moods, eight full themes, your own in RBIScript that can react to the time, the space and calls, your own background behind frosted glass, and your own CSS on top. Shared screens and videos light up what's around them. [Make one](wiki/Themes.md)
