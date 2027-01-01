@@ -18,7 +18,7 @@ Thistledown is the fluff that carries a thistle's seeds from place to place on t
 - **Calls.** Voice channels, video and screen sharing with sound, up to 4K at 60 a second if your connection can take it. Whisper to one person, turn someone up to 200%, or keep a video on top of your game.
 - **Media.** Pictures, GIFs, video, music, voice messages and any file up to 4 GB. Big ones come from several people at once.
 - **Friends.** Private chats and calls, encrypted with a key only the two of you can work out.
-- **IRC.** TLS, SASL, server history, typing, replies and reactions where the network has them, channel browsing, nick colours and mIRC formatting.
+- **IRC.** TLS, SASL, server history, typing, replies and reactions where the network has them, channel browsing, on your phone through your own computer, nick colours and mIRC formatting.
 - **Matrix.** Sign in to matrix.org or any other server. Rooms, private chats, files, replies and reactions. Encrypted rooms can't be read yet. [How](wiki/Matrix.md)
 - **XMPP.** Private chats and rooms on any Jabber server that lets web apps in. [How](wiki/XMPP.md)
 - **Twitch chat.** Read any channel, emotes and all, without an account. [How](wiki/Twitch.md)
@@ -62,7 +62,7 @@ The encryption uses standard parts, but nobody outside the project has reviewed 
 | System | How |
 |---|---|
 | Windows 10 and 11, macOS 13+, Linux, FreeBSD | The program. It opens as its own window in Chrome, Edge, Brave or Chromium, or as a tab in your usual browser |
-| Android, iPhone and everything else | The web version, which has everything except ordinary IRC servers and finding people on a local network |
+| Android, iPhone and everything else | The web version, which has everything except finding people on a local network. Ordinary IRC servers come through Thistledown on your computer |
 
 The tests run on Linux with Chromium. [What has been tried where](wiki/Getting-Started.md#what-has-been-tried)
 

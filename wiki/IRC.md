@@ -12,9 +12,21 @@ TLS with checked certificates, SASL PLAIN, and these from IRCv3 where a server h
 
 IRC only carries text. Files and calls work in spaces and with friends. Links to pictures stay closed until you press **Show**, so nobody can learn your address by posting one.
 
-There's no bouncer: you're on IRC while Thistledown is open. A bouncer such as soju or ZNC works as the server.
+You're on IRC while Thistledown is open on your computer. A bouncer such as soju or ZNC works as the server too.
 
-**The web version can't reach Libera.Chat or most other networks**, because browsers don't let a web page open an ordinary IRC connection. Use Thistledown for Windows, Mac or Linux. On a phone, [Libera's own web chat](https://web.libera.chat/gamja/) works. Servers with a WebSocket address, which starts with `wss://`, work in the web version too.
+## On your phone
+
+Browsers don't let a web page open an ordinary IRC connection, so a phone gets Libera.Chat and the other networks through Thistledown on your computer:
+
+1. On your computer, set up your networks as usual, and save a backup under **Settings, Backup**.
+2. On your phone, open the [web version](https://edx-x11.github.io/Thistledown/app/) and choose **I have a backup** on the first screen.
+3. Keep Thistledown open on the computer.
+
+Your networks appear on the phone by themselves. Both devices are one person on IRC: one nickname and the same channels. What you missed is filled in when you open the phone, from what your computer heard. You can add networks, join and leave from the phone too.
+
+The two find each other with a secret that only devices with your account can work out, and what goes between them is encrypted. To stop it, turn off **Let my other devices use IRC through this one** under **Settings, Privacy and network** on the computer. For a computer that's always on, see [Keeper](Keeper).
+
+Without a computer, [Libera's own web chat](https://web.libera.chat/gamja/) works on a phone, and servers with a WebSocket address, which starts with `wss://`, work in the web version directly.
 
 EFnet's servers sign their own certificates, so the connection is encrypted but nobody can prove which server you reached. Don't send a password there that you use elsewhere.
 
