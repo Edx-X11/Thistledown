@@ -1,0 +1,7 @@
+// @name         Ink
+// @description  True black for OLED screens, and nothing that isn't needed.
+
+theme.colors(bg: "#000000", deep: "#000000", panel: "#000000", raised: "#17171a", line: "#222226", ink: "#dcdce0", accent: "#e7a3ad", fill: "#c46b78")
+theme.corners(8)
+theme.rule("#rail, #nav", "border-right: 1px solid var(--line)")
+theme.rule("#people", "border-left: 1px solid var(--line)")

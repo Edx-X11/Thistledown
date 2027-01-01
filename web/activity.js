@@ -14,12 +14,12 @@ const Activity = {
   changed: soon(() => { const j = JSON.stringify(Activity.now); if (j === Activity.was) return; Activity.was = j; for (const s of Spaces.all) if (!s.d.noact) s.mesh.hello(); tellAll('activity'); }, 1200),
   programs() { return [...(Settings.v.programs || []).map(([p, n]) => [p, n, 'play']), ...PROGRAMS]; },
   /** Tells the program what to look out for. */
-  watch() { if (Store.core) Core.say({ op: 'activity.watch', data: JSON.stringify({ games: !!Settings.v.seeGames, music: !!Settings.v.seeMusic, programs: Settings.v.seePrograms ? this.programs().map(p => p[0]) : [] }) }); if (!Settings.v.seeGames) this.auto.game = null; if (!Settings.v.seePrograms) this.auto.program = null; if (!Settings.v.seeMusic) this.auto.music = null; this.changed(); },
+  watch() { if (Store.core) Core.say({ op: 'activity.watch', data: JSON.stringify({ games: !!Settings.v.seeGames, music: !!Settings.v.seeMusic || Extras.is('player'), programs: Settings.v.seePrograms ? this.programs().map(p => p[0]) : [] }) }); if (!Settings.v.seeGames) this.auto.game = null; if (!Settings.v.seePrograms) this.auto.program = null; if (!Settings.v.seeMusic && !Extras.is('player')) this.auto.music = null; this.changed(); },
   heard(id, data) {
     let a = null; if (id === 'program' && data) { const p = this.programs().find(p => p[0] === data); if (p) a = { k: p[2], n: p[1], t0: Date.now() }; }
-    else if (id === 'music' && data) { const m = JSON.parse(data); a = { k: 'listen', n: m.title, d: m.artist, s: m.album, on: m.player, u: m.url, t0: m.start, t1: m.end }; if (m.art) fetch(m.art).then(r => r.blob()).then(b => Files.pic(new File([b], 'a.jpg', { type: 'image/jpeg' }), 64, 4500)).then(p => { if (this.auto.music === a) { a.art = p.d; this.changed(); } }).catch(() => {}); }
+    else if (id === 'music' && data) { const m = JSON.parse(data); a = { k: 'listen', n: m.title, d: m.artist, s: m.album, on: m.player, u: m.url, t0: m.start, t1: m.end }; if (m.art) fetch(m.art).then(r => r.blob()).then(b => Files.pic(new File([b], 'a.jpg', { type: 'image/jpeg' }), 64, 4500)).then(p => { if (this.auto.music === a) { a.art = p.d; Extras.player(); this.changed(); } }).catch(() => {}); }
     else if (id === 'game' && data) { const g = JSON.parse(data), x = g.activity || {}, t = x.timestamps || {}, ms = v => v ? (v < 1e11 ? v * 1000 : +v) : 0, known = this.programs().find(p => p[0].toLowerCase().replace(/\.exe$/, '') === String(g.program).toLowerCase().replace(/\.exe$/, '')); this.app = g.app || g.program; a = { k: { 2: 'listen', 3: 'watch', 1: 'stream' }[x.type] || 'play', n: Settings.v.names?.[this.app] || x.name || known?.[1] || String(g.program || '').replace(/\.exe$/i, '') || 'A game', d: x.details, s: x.state, t0: ms(t.start), t1: ms(t.end), p: x.party?.size, u: x.buttons?.[0]?.url }; }
-    this.auto[id] = a; this.changed();
+    this.auto[id] = a; if (id === 'music') Extras.player(); this.changed();
   },
   /** One line, for lists. */
   line(a) { return a ? [ACTS[a.k] + ' ', h('b', {}, a.n)] : null; },

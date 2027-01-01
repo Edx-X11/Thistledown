@@ -144,3 +144,14 @@ func music() (a song) {
 	}
 	return a
 }
+
+// control presses the keyboard's own media keys.
+func control(what string) {
+	k := map[string]uintptr{"play": 0xB3, "next": 0xB0, "prev": 0xB1}[what]
+	if k == 0 {
+		return
+	}
+	press := syscall.NewLazyDLL("user32.dll").NewProc("keybd_event")
+	press.Call(k, 0, 1, 0)
+	press.Call(k, 0, 3, 0)
+}

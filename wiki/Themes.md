@@ -31,6 +31,7 @@ Give as many colours as you like. The rest are worked out from them so that text
 | `theme.gradient("#0a1220", "#1d5a4c", angle: 165)` | 2 to 6 colours behind everything |
 | `theme.picture(:city, seed: 11)` `theme.effect(:rain, 0.5)` | As in Thistle's moods |
 | `theme.glow(:screens, strength: 0.8, size: 1.2, blur: 60)` | The light around pictures: `:all :screens :videos :calls :none`, with `tint:` if you like |
+| `theme.glass(clear: 0.4, blur: 14)` `theme.wallpaper` | See-through panels; whether you've chosen your own background |
 | `theme.rule("#head", "border: 0")` | One CSS rule |
 | `theme.mix(a, b, 0.5)` `theme.pick(a, b, c)` | A colour between two; one that depends on the space |
 | `theme.hour` `theme.night` `theme.weekday` `theme.month` | The time |

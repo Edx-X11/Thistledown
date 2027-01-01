@@ -7,6 +7,7 @@ Spaces, calls and files straight between friends, and a full IRC client.
 - [Friends and calls](Friends-and-Calls)
 - [IRC](IRC), and the Patch
 - [Rich presence](Rich-Presence): games, music and what you're making
+- [Keeper](Keeper): messages that wait for you
 - [Themes](Themes) in RBIScript, and CSS
 - [Bots and scripts](Bots-and-Scripts) in RBIScript
 - [Privacy and security](Privacy-and-Security)

@@ -29,6 +29,10 @@ Nobody outside the project has reviewed this yet. If someone could be hurt by a 
 - **Deleting asks everyone's app to hide a message.** It can't make them forget it.
 - **Times and years are what each person's device says.**
 
+## Hiding your IP address
+
+Save a TURN server under **Settings, Privacy and network**, then turn on **Hide my IP address from people**. They see the server's address instead. Relays and the server itself still see yours.
+
 ## What you're doing
 
 Nothing is noticed or shared until you turn it on, and each space can be left out. The list of running programs stays on your device: only the name of a match is shared.

@@ -2,11 +2,11 @@
    browser's own storage. Everything above this file works the same with either. (MIT) */
 'use strict';
 const Store = (() => {
-  let core = false, info = { version: 'web', platform: 'web', key: 'browser' }, db = null, link = '';
+  let core = false, info = { version: 'web', platform: 'web', key: 'browser' }, db = null, link = '', stay = null;
   const post = async (name, body = {}) => { let r; try { r = await fetch('api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); } catch { throw new Error('EDX Chat has stopped. Close this window and open it again.'); } const j = await r.json().catch(() => null); if (!r.ok) throw new Error(j?.error || 'Something went wrong.'); return j; };
   const idb = (store, mode, f) => new Promise((ok, no) => { const t = db.transaction(store, mode), q = f(t.objectStore(store)); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(new Error(t.error?.name === 'QuotaExceededError' ? 'This browser has no room left for EDX Chat.' : 'The browser couldn\'t save that.')); });
   async function open() {
-    if (document.querySelector('meta[name=edx-core]')?.content !== 'no') try { const s = await post('start'); if (s?.info) { core = true; info = s.info; link = s.link; } } catch {}
+    if (document.querySelector('meta[name=edx-core]')?.content !== 'no') try { const s = await post('start'); if (s?.info) { core = true; info = s.info; link = s.link; stay = s.stay; } } catch {}
     if (!core) { db = await new Promise((ok, no) => { const q = indexedDB.open('edx-chat', 1); q.onupgradeneeded = () => { q.result.createObjectStore('kv'); q.result.createObjectStore('blobs'); q.result.createObjectStore('logs', { autoIncrement: true }).createIndex('key', 'key'); }; q.onsuccess = () => ok(q.result); q.onerror = () => no(new Error('This browser won\'t let EDX Chat save anything. Private windows often do that.')); }); navigator.storage?.persist?.().catch(() => {}); }
   }
   const load = async (key, or) => (core ? await post('load', { key }) : await idb('kv', 'readonly', s => s.get(key))) ?? or;
@@ -20,7 +20,7 @@ const Store = (() => {
   const add = (key, line) => { const l = waiting.get(key) || []; l.push(line); waiting.set(key, l); if (!flush.t) flush.t = setTimeout(flush, 150); };
   addEventListener('pagehide', flush);
   const piece = { put: async (root, i, b) => { if (!core) return idb('blobs', 'readwrite', s => s.put(b, `${root}/${i}`)); const r = await fetch(`blob/${root}/${i}`, { method: 'PUT', body: b }); if (!r.ok) throw new Error(await r.text()); }, get: async (root, i) => { if (!core) return await idb('blobs', 'readonly', s => s.get(`${root}/${i}`)) ?? null; const r = await fetch(`blob/${root}/${i}`); return r.status === 200 ? new Uint8Array(await r.arrayBuffer()) : null; }, drop: async (root, i) => core ? fetch(`blob/${root}/${i}`, { method: 'DELETE' }) : idb('blobs', 'readwrite', s => s.delete(`${root}/${i}`)) };
-  return { open, load, save, log: async k => { await flush(); return log(k); }, add, forget: async k => { waiting.delete(k); await flush(); return forget(k); }, flush, piece, post, get core() { return core; }, get info() { return info; }, get link() { return link; } };
+  return { open, load, save, log: async k => { await flush(); return log(k); }, add, forget: async k => { waiting.delete(k); await flush(); return forget(k); }, flush, piece, post, get core() { return core; }, get info() { return info; }, get link() { return link; }, get stay() { return stay; } };
 })();
 
 /** The line to the EDX Chat program: IRC connections and the local network. Silent on a plain web page. */

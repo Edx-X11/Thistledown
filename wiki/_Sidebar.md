@@ -5,6 +5,7 @@
 - [Friends and calls](Friends-and-Calls)
 - [IRC](IRC)
 - [Rich presence](Rich-Presence)
+- [Keeper](Keeper)
 - [Themes](Themes)
 - [Bots and scripts](Bots-and-Scripts)
 - [Privacy and security](Privacy-and-Security)

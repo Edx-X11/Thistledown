@@ -10,10 +10,11 @@ Themed with <a href="https://github.com/Edx-X11/E_DX-Rose">E_DX Rose</a>, script
 ## What's in it
 
 - **Spaces.** Channels, roles, pins, replies, reactions and invites, laid out the way you're used to. A space lives on its members' devices, so there's no server to rent.
-- **Calls.** Voice channels, video and screen sharing with sound, in spaces and with friends.
+- **Calls.** Voice channels, video and screen sharing with sound, up to 4K at 60 a second if your connection can take it. Whisper to one person, turn someone up to 200%, or keep a video on top of your game.
 - **Media.** Pictures, GIFs, video, music, voice messages and any file up to 4 GB. Big ones come from several people at once.
 - **Friends.** Private chats and calls, encrypted with a key only the two of you can work out.
 - **IRC.** TLS, SASL, server history, typing, replies and reactions where the network has them, channel browsing, nick colours and mIRC formatting.
+- **Extras**, built in, that people add to other apps with mods: music controls, clean links, saved messages and reminders, word swaps, coloured code, zooming, and who joined a call read aloud.
 - **Rich presence.** What you're playing, hearing or making: by hand, from a script, or noticed by itself if you turn that on. Games that support Discord's rich presence work while Discord is closed. Spotify shows the song, a moving bar and a link. [How](wiki/Rich-Presence.md)
 - **Connections.** Your domain, GitHub, Steam, VRChat, Minecraft and more on your profile. Domains, GitHub and Bluesky can be proved.
 - **Threads**, so a side topic doesn't bury the channel.
@@ -21,7 +22,7 @@ Themed with <a href="https://github.com/Edx-X11/E_DX-Rose">E_DX Rose</a>, script
 - **Profiles.** GIF pictures, two-colour themes, bios, a badge for your years here, and a nickname for each space.
 - **Emoji.** Make your own for a space, moving ones too, and use them anywhere.
 - **Bots and commands** in RBIScript. Six are ready to switch on. [Write one](wiki/Bots-and-Scripts.md)
-- **Themes.** Thistle's moods, six full themes, your own in RBIScript that can react to the time, the space and calls, and your own CSS on top. Shared screens and videos light up what's around them. [Make one](wiki/Themes.md)
+- **Themes.** Thistle's moods, eight full themes, your own in RBIScript that can react to the time, the space and calls, your own background behind frosted glass, and your own CSS on top. Shared screens and videos light up what's around them. [Make one](wiki/Themes.md)
 
 | | |
 |---|---|
@@ -36,7 +37,7 @@ Themed with <a href="https://github.com/Edx-X11/E_DX-Rose">E_DX Rose</a>, script
 
 Having no server is the point, and it has a price:
 
-- **Two people need to be online at the same time** for messages to pass between them. Anyone else in the space who was there passes them on too.
+- **Messages need somebody to be online to receive them.** They pass through anyone in the space. Leave [a keeper](wiki/Keeper.md) running on a spare computer and it's always somebody.
 - **Files and calls need a direct connection.** Most home networks allow one. Where they don't, text still arrives through a relay, and a TURN server of your own fixes the rest.
 - **People you connect to can see your IP address**, which shows roughly where you are.
 - **Calls suit small groups**, since everyone sends to everyone. Video has been tested with three.
@@ -83,7 +84,7 @@ flowchart LR
 
 ## The guide
 
-[Getting started](wiki/Getting-Started.md) · [Spaces](wiki/Spaces.md) · [Friends and calls](wiki/Friends-and-Calls.md) · [IRC](wiki/IRC.md) · [Rich presence](wiki/Rich-Presence.md) · [Bots and scripts](wiki/Bots-and-Scripts.md) · [Themes](wiki/Themes.md) · [Privacy and security](wiki/Privacy-and-Security.md) · [How it works](wiki/How-It-Works.md) · [When something goes wrong](wiki/Troubleshooting.md)
+[Getting started](wiki/Getting-Started.md) · [Spaces](wiki/Spaces.md) · [Friends and calls](wiki/Friends-and-Calls.md) · [IRC](wiki/IRC.md) · [Rich presence](wiki/Rich-Presence.md) · [Bots and scripts](wiki/Bots-and-Scripts.md) · [Themes](wiki/Themes.md) · [Keeper](wiki/Keeper.md) · [Privacy and security](wiki/Privacy-and-Security.md) · [How it works](wiki/How-It-Works.md) · [When something goes wrong](wiki/Troubleshooting.md)
 
 ## Licence
 

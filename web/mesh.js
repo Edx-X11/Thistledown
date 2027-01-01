@@ -77,7 +77,7 @@ class Mesh {
     else if (d.sdp?.type === 'answer') { const p = this.peers.get(id); if (p && p.pub === pub && p.pc.signalingState === 'have-local-offer' && !p.up) await p.pc.setRemoteDescription(d.sdp); }
   }
   make(id, pub) {
-    const pc = new RTCPeerConnection({ iceServers: Settings.ice() }), p = { id, pub, pc, up: false, polite: this.id > id, streams: {} }; this.peers.set(id, p);
+    const pc = new RTCPeerConnection({ iceServers: Settings.ice(), iceTransportPolicy: Settings.v.hide && Settings.v.turn?.urls ? 'relay' : 'all' }), p = { id, pub, pc, up: false, polite: this.id > id, streams: {} }; this.peers.set(id, p);
     p.ctl = pc.createDataChannel('ctl', { negotiated: true, id: 0 }); p.bin = pc.createDataChannel('bin', { negotiated: true, id: 1 }); p.bin.binaryType = 'arraybuffer'; p.bin.bufferedAmountLowThreshold = 1 << 20;
     p.ctl.onopen = () => { p.up = true; this.tries.delete(id); const w = this.people.get(id); if (w) w.near = Date.now(); this.hooks.event('up', null, null, id); this.hello(id); this.hooks.event('people'); };
     p.ctl.onmessage = e => { if (typeof e.data === 'string') { const w = this.people.get(id); if (w) w.at = w.near = Date.now(); this.hear(e.data, id).catch(x => console.warn('peer', x)); } };

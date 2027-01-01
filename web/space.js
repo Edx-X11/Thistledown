@@ -105,12 +105,12 @@ class Space {
   /** Everyone known here: who's around first, then by rank. */
   people() {
     const here = this.mesh.here(), all = new Set([...this.profiles.keys(), ...here.keys(), Me.pub]); if (this.dm) { all.clear(); all.add(Me.pub); all.add(this.d.with); } const o = [];
-    for (const p of all) { if (this.state.bans.has(p)) continue; const w = here.get(p), me = p === Me.pub, s = me ? this.presence() : w?.state || {}; o.push({ pub: p, name: this.nameOf(p), av: this.profile(p)?.av, level: this.level(p), on: me || !!w, status: ['on', 'away', 'busy'].includes(s.status) ? s.status : 'on', say: oneLine(s.say, 80), act: Activity.tidy(s.act), voice: s.voice, direct: me || w?.direct, me, bots: Array.isArray(s.bots) ? s.bots.slice(0, 20) : [] }); }
+    for (const p of all) { if (this.state.bans.has(p)) continue; const w = here.get(p), me = p === Me.pub, s = me ? this.presence() : w?.state || {}; o.push({ pub: p, name: this.nameOf(p), av: this.profile(p)?.av, level: this.level(p), on: me || !!w, status: ['on', 'away', 'busy'].includes(s.status) ? s.status : 'on', say: oneLine(s.say, 80), act: Activity.tidy(s.act), keep: !!s.keep, voice: s.voice, direct: me || w?.direct, me, bots: Array.isArray(s.bots) ? s.bots.slice(0, 20) : [] }); }
     return o.sort((a, b) => b.on - a.on || b.level - a.level || a.name.localeCompare(b.name));
   }
   /** Bot commands people here are offering right now. */
   commands() { return this.people().filter(p => p.on).flatMap(p => p.bots.flatMap(b => (Array.isArray(b?.cmds) ? b.cmds : []).slice(0, 30).map(c => ({ name: oneLine(c?.[0], 24).replace(/\s/g, ''), help: oneLine(c?.[1], 100), bot: oneLine(b.name, 32) })))).filter(c => c.name); }
-  presence() { return { name: Me.p.name, status: Me.p.status === 'gone' ? 'away' : Me.p.status, say: Me.p.say, ...(Activity.now && !this.d.noact ? { act: Activity.now } : {}), ...(this.call.at ? { voice: this.call.state() } : {}), ...(this.dm ? {} : { bots: globalThis.Scripts?.offers(this) || [] }) }; }
+  presence() { return { name: Me.p.name, ...(Store.stay ? { keep: true } : {}), status: Me.p.status === 'gone' ? 'away' : Me.p.status, say: Me.p.say, ...(Activity.now && !this.d.noact ? { act: Activity.now } : {}), ...(this.call.at ? { voice: this.call.state() } : {}), ...(this.dm ? {} : { bots: globalThis.Scripts?.offers(this) || [] }) }; }
 
   // ---- doing things
   async send(c, { text = '', files = [], re = null, me = false, pics = {}, bot = null }) { text = manyLines(text, 4000).trim(); if (!text && !files.length) return; if (!bot && !this.can('post', c)) throw new Error('Only moderators can post here.'); return this.write('msg', c, { text, ...(files.length ? { files } : {}), ...(re ? { re } : {}), ...(me ? { me } : {}), ...(Object.keys(pics).length ? { pics } : {}), ...(bot ? { bot } : {}) }); }

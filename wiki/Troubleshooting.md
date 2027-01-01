@@ -2,6 +2,8 @@
 
 **My friend doesn't show up.** You both need to be online with EDX Chat open. Look under **Settings, About**: if no relays are connected, something is blocking them, such as a school or work network.
 
+**I miss messages sent while I was away.** Somebody who has them needs to be online. [A keeper](Keeper) fixes that for the whole space.
+
 **Messages arrive, but calls and files don't.** Your networks won't allow a direct connection. Try another network, or put a TURN server under **Settings, Privacy and network**.
 
 **"The microphone isn't allowed."** Allow it in the browser's settings for the page, then join again. On a Mac, also allow the browser under **System Settings, Privacy & Security, Microphone**.

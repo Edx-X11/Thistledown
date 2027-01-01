@@ -41,7 +41,8 @@ func (p *page) watch(data string, games *Games) {
 		close(p.stop)
 	}
 	stop := make(chan bool)
-	p.stop = stop
+	again := make(chan bool, 1)
+	p.stop, p.again = stop, again
 	p.mu.Unlock()
 	games.Want(p, w.Games)
 	if len(w.Programs) == 0 && !w.Music {
@@ -71,6 +72,7 @@ func (p *page) watch(data string, games *Games) {
 			select {
 			case <-stop:
 				return
+			case <-again:
 			case <-time.After(8 * time.Second):
 			}
 		}

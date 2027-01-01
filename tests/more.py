@@ -49,6 +49,7 @@ try:
         # three in one call
         for p in (A, B, C): p.evaluate("async () => { const s = Spaces.spaces[0]; await s.call.join(s.chans.find(c => c.type === 'voice').id); await s.call.show('cam'); }")
         ok('a video call with three', lambda: until(lambda: all(p.evaluate("Calls.now.peers.filter(id => Calls.now.stream(id, 'cam') && Calls.now.stream(id, 'mic')).length") == 2 for p in (A, B, C)), 40))
+        gets = lambda p: p.evaluate("async () => { const me = Calls.now, a = [...me.space.mesh.peers.values()].find(p => p.pub === me.space.d.owner), n = async () => { let x = 0; (await a.pc.getStats()).forEach(r => { if (r.type === 'inbound-rtp' && r.kind === 'audio') x += r.packetsReceived; }); return x; }, s = await n(); await wait(1500); return await n() - s; }"); A.evaluate("(() => { const c = Calls.now, p = [...c.space.mesh.people.values()].find(w => c.space.nameOf(w.pub) === 'Isla'); c.whisper(p.pub); })()"); time.sleep(.5); ok('a whisper reaches one and not the other', lambda: gets(C) > 20 and gets(B) < 5); A.evaluate('Calls.now.whisper(Calls.whisper)'); time.sleep(.5); ok('and then everyone again', lambda: gets(B) > 20)
         for p in (A, B, C): p.evaluate('Calls.now.leave()')
         ok('the camera is off afterwards', lambda: until(lambda: all(p.evaluate("[...Spaces.spaces[0].mesh.peers.values()].every(p => p.pc.getSenders().every(s => !s.track))") for p in (A, B, C))))
         # emoji from one space in another place

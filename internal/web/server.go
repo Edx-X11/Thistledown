@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net"
@@ -29,10 +30,17 @@ type Info struct {
 	Key      string `json:"key"` // where the storage key is kept
 }
 
+// Stay is for a copy that runs by itself and keeps a space's messages for the others.
+type Stay struct {
+	Name string `json:"name"`
+	Join string `json:"join"`
+}
+
 type Server struct {
 	S     *store.Store
 	Info  Info
 	Token string
+	Stay  *Stay              // set when nobody is at the window
 	Open  func(string) error // opens a link outside the app
 	Show  func()             // brings a window up when none is open
 
@@ -225,7 +233,7 @@ func (s *Server) do(name string, body io.Reader) (any, error) {
 		l := s.link
 		s.link = ""
 		s.mu.Unlock()
-		return map[string]any{"info": s.Info, "link": l}, nil
+		return map[string]any{"info": s.Info, "link": l, "stay": s.Stay}, nil
 	case "load":
 		b, err := s.S.Read("kv:" + q.Key)
 		if errors.Is(err, store.ErrNone) {
@@ -246,6 +254,9 @@ func (s *Server) do(name string, body io.Reader) (any, error) {
 		return ok, s.S.Append(q.Key, b)
 	case "log-forget":
 		s.S.Forget(q.Key)
+		return ok, nil
+	case "say": // what a copy with no window has to report
+		fmt.Println(time.Now().Format("15:04"), strings.Join(strings.Fields(q.Key), " "))
 		return ok, nil
 	case "open":
 		return ok, s.Open(q.URL)

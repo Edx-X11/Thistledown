@@ -37,6 +37,7 @@ type page struct {
 	mu    sync.Mutex
 	pipes map[string]net.Conn
 	tags  map[string]bool
+	again chan bool // looks at the music straight away
 	stop  chan bool // ends the look at what's running
 }
 
@@ -51,6 +52,18 @@ func (p *page) hear(n note, lan *Lan, games *Games) {
 	switch n.Op {
 	case "activity.watch":
 		p.watch(n.Data, games)
+	case "music.do":
+		go func() {
+			control(n.Data)
+			time.Sleep(700 * time.Millisecond) // players take a moment
+			p.mu.Lock()
+			again := p.again
+			p.mu.Unlock()
+			select {
+			case again <- true:
+			default:
+			}
+		}()
 	case "irc.open":
 		go p.dial(n)
 	case "irc.line":

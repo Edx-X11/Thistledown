@@ -1,0 +1,9 @@
+// @name         Frost
+// @description  Clear glass over your own background, or over a loch if you haven't chosen one.
+
+theme.colors(bg: "#10161d", panel: "#18212b", ink: "#e9f0f5", accent: "#a9d4ee", fill: "#5b93b8")
+theme.corners(12)
+theme.glass(clear: 0.45, blur: 18)
+if !theme.wallpaper {
+    theme.picture(:glen, sky: "#3d5a73", low: "#9db7c6", land: "#152530", seed: 9)
+}

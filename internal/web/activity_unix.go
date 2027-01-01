@@ -157,3 +157,23 @@ func linuxSong(out string) (a song) {
 	}
 	return a
 }
+
+// control presses play, next or previous on whatever is playing.
+func control(what string) {
+	word := map[string]string{"play": "playpause", "next": "next track", "prev": "previous track"}[what]
+	if word == "" {
+		return
+	}
+	if runtime.GOOS == "darwin" {
+		output("/usr/bin/osascript", "-e", `repeat with n in {"Spotify", "Music"}
+if application n is running then
+using terms from application "Music"
+tell application n to `+word+`
+end using terms from
+exit repeat
+end if
+end repeat`)
+		return
+	}
+	output("playerctl", map[string]string{"play": "play-pause", "next": "next", "prev": "previous"}[what])
+}

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -26,6 +27,8 @@ const help = `EDX IRC & Chat %s
   edx-chat --tab          open it as an ordinary browser tab
   edx-chat --serve        don't open anything, just print its address
   edx-chat --folder X     keep everything in folder X (another folder is another person)
+  edx-chat --stay edxchat:join/...   stay on with no window, and hold a space's messages and files for everyone.
+                          --name X calls it something other than Keeper. Needs Chrome, Chromium, Edge or Brave
   edx-chat edxchat:...    open an invite or a friend code
   edx-chat --version
 `
@@ -79,7 +82,7 @@ func main() {
 }
 
 func run(args []string) error {
-	serve, tab, link := false, false, ""
+	serve, tab, stay, link, name := false, false, false, "", "Keeper"
 	dir, err := folder()
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; {
@@ -87,6 +90,11 @@ func run(args []string) error {
 			serve = true
 		case a == "--tab":
 			tab = true
+		case a == "--stay":
+			stay = true
+		case a == "--name" && i+1 < len(args):
+			i++
+			name = args[i]
 		case a == "--version":
 			fmt.Println("EDX IRC & Chat " + version)
 			return nil
@@ -105,6 +113,9 @@ func run(args []string) error {
 	}
 	if err != nil {
 		return err
+	}
+	if stay && os.Getenv("EDX_CHAT_FOLDER") == "" && !slices.Contains(args, "--folder") {
+		dir += " Keeper" // never by accident the same person as the one at the window
 	}
 	if link != "" && tell(dir, "link", map[string]string{"url": link}) == nil {
 		return nil
@@ -139,7 +150,9 @@ func run(args []string) error {
 		return err
 	}
 	defer os.Remove(now)
-	if link != "" {
+	if stay {
+		s.Stay = &web.Stay{Name: name, Join: link}
+	} else if link != "" {
 		s.Link(link)
 	}
 	s.Show = func() {
@@ -149,6 +162,9 @@ func run(args []string) error {
 	}
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	if stay {
+		return keep(s, dir, stop)
+	}
 	if serve {
 		fmt.Println(s.URL())
 		<-stop
