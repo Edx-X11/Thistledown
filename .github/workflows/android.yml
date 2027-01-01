@@ -43,8 +43,8 @@ jobs:
           export ANDROID_AVD_HOME="$HOME/.config/.android/avd" PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
           yes | sdkmanager --licenses >/dev/null 2>&1 || true; sdkmanager "$I" emulator platform-tools >/dev/null; echo no | avdmanager create avd -n try -k "$I" -d pixel_5 --force
           emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 >/tmp/emu.log 2>&1 &
-          timeout 400 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { cat /tmp/emu.log; exit 1; }; sleep 100
-          timeout 1500 python3 -u tests/android.py t/app-debug.apk
+          timeout 400 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { cat /tmp/emu.log; exit 1; }; sleep 20
+          timeout 1800 python3 -u tests/android.py t/app-debug.apk || { echo '--- the emulator:'; tail -40 /tmp/emu.log; free -m; adb devices; exit 1; }
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'pictures-android-${{ matrix.api }}', path: shots, retention-days: 7 }

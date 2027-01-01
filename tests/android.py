@@ -5,7 +5,9 @@ import websocket
 APK = sys.argv[1]; ID = 'xyz.etworks.thistledown'; here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.makedirs('shots', exist_ok=True); bad = []
 def adb(*a, t=120): return subprocess.run(['adb', *a], capture_output=True, timeout=t).stdout.decode(errors='replace')
 sh = lambda *a: adb('shell', *a)
-def shot(n): open(f'shots/{n}.png', 'wb').write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout)
+def shot(n):
+    try: open(f'shots/{n}.png', 'wb').write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout)
+    except subprocess.TimeoutExpired: print('     no picture: the emulator isn\'t answering')
 def until(f, s=40):
     end = time.time() + s
     while time.time() < end:
@@ -46,6 +48,12 @@ class Bot:
     def run(s):
         while b := s.c.recv(4096): s.got += b.decode(errors='replace')
 notes = lambda: sh('dumpsys', 'notification', '--noredact')
+# a new emulator updates Google Play Services soon after it starts, and is very busy until that's done
+pid, since, end = '', time.time(), time.time() + 420
+while time.time() < end and time.time() - since < 90:
+    now = sh('pidof', 'com.google.android.gms.persistent').strip()
+    if now != pid: pid, since = now, time.time()
+    time.sleep(5)
 fake = subprocess.Popen([here + '/build/fake', '16669', '17779']); time.sleep(1)
 try:
     for p in ('16669', '17779'): adb('reverse', 'tcp:' + p, 'tcp:' + p)

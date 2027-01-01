@@ -15,14 +15,20 @@ jobs:
         run: v=$(cat VERSION); echo "v=$v" >> "$GITHUB_OUTPUT"; if gh release view "v$v" >/dev/null 2>&1; then echo "v$v is out already"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
         env: { GH_TOKEN: '${{ github.token }}' }
   tests: { needs: new, if: needs.new.outputs.go, uses: ./.github/workflows/ci.yml }
+  android: { needs: new, if: needs.new.outputs.go, uses: ./.github/workflows/android.yml, secrets: inherit }
   publish:
-    needs: [new, tests]
+    needs: [new, tests, android]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version: stable }
+      - uses: actions/download-artifact@v4
+        with: { name: android, path: phone }
       - run: |
-          tools/build.sh; cd dist; sha256sum * > SHA256SUMS
+          tools/build.sh
+          if [ -n "$KEY" ]; then cp phone/*.apk dist/; else # signed with a throwaway key, it could never be updated: Android wants the same key every time
+            echo "::warning title=No Android app in this release::There's no signing key yet. Run sh android/key.sh once, then release again with a new version."; fi
+          cd dist; sha256sum * > SHA256SUMS
           gh release create "v$V" --target "$GITHUB_SHA" --title "Thistledown $V" --notes-file "../docs/news/$V.md" *
-        env: { GH_TOKEN: '${{ github.token }}', V: '${{ needs.new.outputs.v }}' }
+        env: { GH_TOKEN: '${{ github.token }}', V: '${{ needs.new.outputs.v }}', KEY: '${{ secrets.ANDROID_KEYSTORE_BASE64 }}' }
