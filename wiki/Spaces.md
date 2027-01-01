@@ -4,7 +4,9 @@ A space has text channels, voice channels, people and roles. It lives on its mem
 
 ## Inviting people
 
-**Invite people** gives you a link and a QR code. Anyone who has it can join and read what's there, so send it to people you trust.
+**Invite people** gives you a link and a QR code. Opening it is enough: new people pick a name and they're in, with nothing to install. If you have the program, paste the link under **+**, or press **Open this there instead** on the page.
+
+The invite is the part after the `#`, which browsers don't send to the website. Anyone who has it can join and read what's there, so send it to people you trust.
 
 ## Roles
 

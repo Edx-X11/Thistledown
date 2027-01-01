@@ -21,15 +21,21 @@ import (
 
 var version = "dev"
 
+// isLink reports whether a is an invite or friend code, as a web link or a thistledown: one.
+func isLink(a string) bool {
+	l := strings.ToLower(a)
+	return strings.HasPrefix(l, "thistledown:") || strings.HasPrefix(l, "https://") && (strings.Contains(l, "#join/") || strings.Contains(l, "#friend/"))
+}
+
 const help = `Thistledown %s
 
   thistledown                open the app
   thistledown --tab          open it as an ordinary browser tab
   thistledown --serve        don't open anything, just print its address
   thistledown --folder X     keep everything in folder X (another folder is another person)
-  thistledown --stay thistledown:join/...   stay on with no window, and hold a space's messages and files for everyone.
+  thistledown --stay INVITE  stay on with no window, and hold a space's messages and files for everyone.
                           --name X calls it something other than Keeper. Needs Chrome, Chromium, Edge or Brave
-  thistledown thistledown:...    open an invite or a friend code
+  thistledown LINK           open an invite or a friend code
   thistledown --version
 `
 
@@ -104,7 +110,7 @@ func run(args []string) error {
 		case a == "--folder" && i+1 < len(args):
 			i++
 			dir, err = filepath.Abs(args[i])
-		case strings.HasPrefix(strings.ToLower(a), "thistledown:"):
+		case isLink(a):
 			link = a
 		case strings.HasPrefix(a, "-psn_"): // Finder adds this on some Macs
 		default:

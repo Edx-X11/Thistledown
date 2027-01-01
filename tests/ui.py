@@ -39,7 +39,7 @@ try:
             p.evaluate("Settings.v.relays = ['ws://127.0.0.1:9'], Relays.start(Settings.relays)")
         A.evaluate("async () => { Object.assign(Me.p, { bio: 'Hillwalker. Makes **voxel** things.', c1: '#c46b78', c2: '#3b2160', say: 'Building a world' }); Me.since = Date.now() - 2.3 * 365.25 * 864e5; await Me.save(); UI.all(); }")
         A.get_by_role('button', name='Add a space, friend or network').first.click(); A.get_by_role('button', name='Make a space').last.click(); A.get_by_placeholder('The Krusty Crew').fill('Highland Crew'); A.get_by_role('button', name='Make it').click(); expect(A.locator('.copybox code')).to_be_visible(timeout=15000); inv = A.locator('.copybox code').inner_text(); shot(A, 'invite'); A.keyboard.press('Escape')
-        ok('the invite is a link', lambda: inv.startswith('thistledown:join/'))
+        ok('the invite is a link', lambda: inv.startswith('https://edx-x11.github.io/Thistledown/app/#join/'))
         send = lambda p, t: (p.locator('#text').fill(t), p.keyboard.press('Enter')); send(A, 'Written before **anyone** else was here')
         B.evaluate("u => tellAll('link', u)", inv); B.get_by_role('button', name='Join', exact=True).click()
         ok('B catches up with what was said before', lambda: expect(B.locator('.msg b', has_text='anyone')).to_be_visible(timeout=40000))

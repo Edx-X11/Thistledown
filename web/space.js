@@ -3,6 +3,8 @@
    meet swap what the other is missing. Who may do what is worked out from the list itself, so nobody has to be in
    charge of a computer somewhere. A conversation with a friend is the same thing with two people in it. */
 'use strict';
+/** Where the web version lives. What comes after the # stays in the browser: the website never sees it. */
+const WEB = 'https://edx-x11.github.io/Thistledown/app/', webLink = part => (Store.core || location.protocol !== 'https:' ? WEB : location.href.split('#')[0]) + '#' + part;
 const OWNER = 3, ADMIN = 2, MOD = 1, RANKS = ['Member', 'Moderator', 'Admin', 'Owner'];
 const LOOKS = ['msg', 'edit', 'del', 'react', 'pin'], RULES = ['space', 'chan', 'role', 'ban', 'emoji', 'key', 'srv'], OLD_KEYS = 30 * 864e5;
 const Reads = { m: {}, async load() { this.m = await Store.load('reads', {}); }, save: soon(() => Store.save('reads', Reads.m).catch(oops), 500), get: k => Reads.m[k] || 0, set(k, t) { if (t > (this.m[k] || 0)) { this.m[k] = t; this.save(); } } };
@@ -171,8 +173,8 @@ const Spaces = {
     const secret = b64(rnd(32)), s = await this.begin({ id: hex(await sha(secret + ':' + Me.pub)).slice(0, 24), kind: 'space', name: oneLine(name, 50), secret, owner: Me.pub, joined: Date.now() }), c = () => b64(rnd(6));
     await s.write('space', '', { name: s.d.name, ...(icon ? { icon } : {}) }); await s.write('chan', c(), { name: 'general', type: 'text', topic: 'Anything at all', pos: 1 }); await s.write('chan', c(), { name: 'media', type: 'text', topic: 'Pictures, clips and music', pos: 2 }); await s.write('chan', c(), { name: 'Lounge', type: 'voice', pos: 3 }); return s;
   },
-  invite(s) { const code = b64(te.encode(JSON.stringify({ n: s.name, s: s.d.secret, o: s.d.owner, ...(s.d.keyT ? { i: s.id, b: s.d.base } : {}) }))); return Store.core || !/^https/.test(location.protocol) ? 'thistledown:join/' + code : location.href.split('#')[0] + '#join/' + code; },
-  friendCode() { const code = Me.pub + '/' + encodeURIComponent(Me.p.name); return 'thistledown:friend/' + code; },
+  invite(s) { const code = b64(te.encode(JSON.stringify({ n: s.name, s: s.d.secret, o: s.d.owner, ...(s.d.keyT ? { i: s.id, b: s.d.base } : {}) }))); return webLink('join/' + code); },
+  friendCode() { const code = Me.pub + '/' + encodeURIComponent(Me.p.name); return webLink('friend/' + code); },
   parse(text) { const m = /(?:thistledown:(?:\/\/)?|#)(join|friend)\/([A-Za-z0-9_-]+)(?:\/([^\s#]*))?/.exec(text || ''); if (!m) return null; if (m[1] === 'friend') { let name = ''; try { name = oneLine(decodeURIComponent(m[3] || ''), 32); } catch {} return PUB.test(m[2]) ? { friend: m[2], name: name || 'Someone' } : null; } try { const j = JSON.parse(td.decode(unb64(m[2]))); if (typeof j.s === 'string' && j.s.length >= 40 && j.s.length < 100 && PUB.test(j.o) && (!j.i || (/^[a-f0-9]{24}$/.test(j.i) && /^[a-f0-9]{40}$/.test(j.b)))) return { join: j, name: oneLine(j.n, 50) || 'A space' }; } catch {} return null; },
   async join(j) { const id = j.i || hex(await sha(j.s + ':' + j.o)).slice(0, 24), old = this.get(id); if (old && old.d.secret !== j.s && old.d.owner === j.o && j.i && old.d.base === j.b) { old.d.secret = j.s; old.d.keyT = Date.now(); await this.save(); await old.close(); this.all = this.all.filter(x => x !== old); const s = new Space(old.d); this.all.push(s); await s.open(); tellAll('spaces'); return s; } return old || this.begin({ id, kind: 'space', name: oneLine(j.n, 50) || 'A space', secret: j.s, owner: j.o, joined: Date.now(), ...(j.i ? { base: j.b, keyT: Date.now() } : {}) }); },
   async leave(s) { await s.close(true); this.all = this.all.filter(x => x !== s); await this.save(); tellAll('spaces'); },
