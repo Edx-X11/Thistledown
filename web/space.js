@@ -4,7 +4,7 @@
    charge of a computer somewhere. A conversation with a friend is the same thing with two people in it. */
 'use strict';
 /** Where the web version lives. What comes after the # stays in the browser: the website never sees it. */
-const WEB = 'https://edx-x11.github.io/Thistledown/app/', webLink = part => (Store.core || location.protocol !== 'https:' ? WEB : location.href.split('#')[0]) + '#' + part;
+const WEB = 'https://edx-x11.github.io/Thistledown/app/', webLink = part => (Store.core || location.protocol !== 'https:' ? WEB : location.origin + location.pathname) + '#' + part;
 const OWNER = 3, ADMIN = 2, MOD = 1, RANKS = ['Member', 'Moderator', 'Admin', 'Owner'];
 const LOOKS = ['msg', 'edit', 'del', 'react', 'pin'], RULES = ['space', 'chan', 'role', 'ban', 'emoji', 'key', 'srv'], OLD_KEYS = 30 * 864e5;
 const Reads = { m: {}, async load() { this.m = await Store.load('reads', {}); }, save: soon(() => Store.save('reads', Reads.m).catch(oops), 500), get: k => Reads.m[k] || 0, set(k, t) { if (t > (this.m[k] || 0)) { this.m[k] = t; this.save(); } } };

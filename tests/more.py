@@ -1,6 +1,6 @@
 """The harder cases: a third person passing on what they've kept, the version with no program behind it, GIFs, nicknames,
 voice messages and Thistle's Patch. python3 tests/more.py"""
-import base64, functools, http.server, os, shutil, subprocess, sys, tempfile, threading, time
+import base64, functools, http.server, os, shutil, subprocess, sys, tempfile, threading, time, socket, struct
 from playwright.sync_api import sync_playwright, expect
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); tmp = tempfile.mkdtemp(); fake = tmp + '/fake'; subprocess.run(['go', 'build', '-o', fake, './tests/fake'], cwd=here, check=True); R = 'ws://127.0.0.1:17778'; proc = subprocess.Popen([fake, '16668', '17778']); bad = []
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -44,6 +44,17 @@ try:
         ok('and lands in general', lambda: expect(P.locator('#head h1')).to_contain_text('general', timeout=20000)); ok('with the one who sent it', lambda: until(lambda: A.evaluate("[...Spaces.spaces[0].mesh.peers.values()].some(p => p.up)"))); P.screenshot(path='/tmp/p2.png'); pc.close()
         q = b.new_context(viewport={'width': 390, 'height': 844}, color_scheme='dark'); P = q.new_page(); P.goto(url); P.get_by_placeholder('What should people call you?').fill('Isla'); P.get_by_role('button', name='Start', exact=True).click(); ok('a new person on a phone sees where to begin', lambda: expect(P.get_by_role('button', name='Add a space, friend or network').last).to_be_visible()); P.wait_for_timeout(400); P.screenshot(path='/tmp/p3.png')
         P.evaluate("u => { Settings.v.relays = [u]; Settings.save(); Relays.start([u]); }", R); P.evaluate("Panels.settings('private')"); ok('settings say how many relays answer', lambda: expect(P.locator('.relays')).to_have_text('Connected to 1 of 1', timeout=8000)); P.screenshot(path='/tmp/p4.png'); q.close()
+        # a pretend network: two address servers that see the same door, or a different one each
+        def stun(shift):
+            k = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); k.bind(('127.0.0.1', 0))
+            def run():
+                while True:
+                    d, at = k.recvfrom(2048); x = struct.pack('>BBH4s', 0, 1, ((at[1] + shift) % 65536) ^ 0x2112, bytes(i ^ j for i, j in zip(bytes([203, 0, 113, 5]), b'\x21\x12\xa4\x42')))
+                    k.sendto(struct.pack('>HH', 0x0101, 12) + d[4:20] + struct.pack('>HH', 0x0020, 8) + x, at)
+            threading.Thread(target=run, daemon=True).start(); return f'stun:127.0.0.1:{k.getsockname()[1]}'
+        s0, s1, s2 = stun(0), stun(0), stun(7)
+        for n, l, w in (('a good network', [s0, s1], 'open'), ('a strict network', [s0, s2], 'strict'), ('a network that blocks', ['stun:127.0.0.1:9'], 'blocked')): ok(f'the test tells {n}', lambda: A.evaluate("async u => (await Mesh.test([{ urls: u }])).kind", l) == w)
+        A.evaluate("u => { window.ice0 = Settings.ice; Settings.ice = () => [{ urls: u }]; Panels.settings('private'); }", [s0, s1]); A.get_by_role('button', name='Test this network').click(); ok('and the button says so', lambda: expect(A.get_by_text('This network is good for direct connections.')).to_be_visible(timeout=12000)); A.get_by_role('button', name='Test this network').scroll_into_view_if_needed(); A.screenshot(path='/tmp/nettest.png'); A.evaluate("() => { Settings.ice = window.ice0; }"); A.get_by_role('button', name='Close').last.click()
         ok('a relay taken off the list while connecting is let go', lambda: A.evaluate('''async r => { const was = Settings.relays; Relays.start([...was, r + '/slow']); Relays.start(was); await wait(1500); return Relays.up === was.length; }''', R))
         A.evaluate("Spaces.leave ? Spaces.leave(Spaces.spaces[0]) : 0")
         A.evaluate("async () => { const s = await Spaces.create('Three of us'); UI.go(s); }"); inv = A.evaluate('Spaces.invite(Spaces.spaces[0])'); join = "async u => { UI.go(await Spaces.join(Spaces.parse(u).join)); }"; B.evaluate(join, inv); say = lambda p, t: p.evaluate("t => Spaces.spaces[0].send(Spaces.spaces[0].chans[0].id, { text: t })", t); has = lambda p, t: p.evaluate("t => Spaces.spaces[0].chans.some(c => Spaces.spaces[0].list(c.id).some(m => m.text === t))", t)

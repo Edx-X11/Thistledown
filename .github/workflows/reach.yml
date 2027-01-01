@@ -1,5 +1,5 @@
 name: Reach
-# Joins a throwaway space from a GitHub machine, to try the real relays and a connection between two networks.
+# Joins a throwaway space from two GitHub machines, to try the real relays and connections between networks.
 # Inputs and logs are public, so only ever give it an invite to an empty test space.
 on:
   workflow_dispatch:
@@ -11,9 +11,10 @@ jobs:
   keeper:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { who: [one, two] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version: stable }
-      - run: go build -o thistledown ./cmd/thistledown && (timeout "${MINUTES}m" ./thistledown --folder /tmp/reach --stay "$INVITE" --name "GitHub test" || true)
-        env: { INVITE: '${{ inputs.invite }}', MINUTES: '${{ inputs.minutes }}', THISTLEDOWN_BROWSER_ARGS: --no-sandbox }
+      - run: go build -o thistledown ./cmd/thistledown && (timeout "${MINUTES}m" ./thistledown --folder /tmp/reach --stay "$INVITE" --name "GitHub test $WHO" || true)
+        env: { WHO: '${{ matrix.who }}', INVITE: '${{ inputs.invite }}', MINUTES: '${{ inputs.minutes }}', THISTLEDOWN_BROWSER_ARGS: --no-sandbox }

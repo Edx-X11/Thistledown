@@ -162,9 +162,9 @@ function wireUp() {
 
 /** Nobody at the window: join what we were told to, and fetch every file so it's there when somebody asks. */
 async function keeper() {
-  const say = t => Store.post('say', { key: t }).catch(() => {}), want = new Set(); let busy_ = false; const j = Spaces.parse(Store.stay.join); if (j?.join) { const s = await Spaces.join(j.join); say('Keeping ' + s.name); } else for (const s of Spaces.spaces) say('Keeping ' + s.name); if (!Spaces.spaces.length) say('There is no space to keep yet. Start it again with an invite.');
+  const say = t => Store.post('say', { key: t }).catch(() => {}), want = new Set(), how = new Map(); let busy_ = false; const j = Spaces.parse(Store.stay.join); if (j?.join) { const s = await Spaces.join(j.join); say('Keeping ' + s.name); } else for (const s of Spaces.spaces) say('Keeping ' + s.name); if (!Spaces.spaces.length) say('There is no space to keep yet. Start it again with an invite.');
   const go = async () => { if (busy_) return; busy_ = true; try { for (const s of Spaces.all) for (const m of s.byId.values()) if (s.view(m)) for (const f of m.files) { if (want.has(f.root) || await Files.have(f.root)) { want.add(f.root); continue; } if (await Files.get(s, f).then(() => 1, () => 0)) { want.add(f.root); say(`Kept ${f.name} (${bytes(f.size)})`); } } } finally { busy_ = false; } };
-  setInterval(go, 15000); hear('arrived', () => setTimeout(go, 1500)); go(); let n = -1; setInterval(() => { const k = Spaces.spaces.reduce((a, s) => a + s.mesh.here().size, 0); if (k !== n) { n = k; say(n === 1 ? '1 person is here' : `${n} people are here`); } }, 10000);
+  setInterval(go, 15000); hear('arrived', () => setTimeout(go, 1500)); go(); let n = -1; setInterval(() => { const k = Spaces.spaces.reduce((a, s) => a + s.mesh.here().size, 0); if (k !== n) { n = k; say(n === 1 ? '1 person is here' : `${n} people are here`); } for (const s of Spaces.spaces) for (const [pub, w] of s.mesh.here()) { if (pub === Me.pub) continue; const k = s.id + pub, v = w.direct ? 'directly' : 'through a relay, text only'; if (how.get(k) !== v) { how.set(k, v); say(`${w.state.name || 'Somebody'} is connected ${v}`); } } }, 10000); Mesh.test().then(r => say(Mesh.verdict(r)), () => {});
 }
 /** The first time. */
 function welcome() {

@@ -100,4 +100,14 @@ class Mesh {
   /** Everybody here, once each, with their liveliest device. */
   here() { const o = new Map(); for (const [id, w] of this.people) { const e = o.get(w.pub); if (!e || w.state.voice || (!e.state.voice && w.at > e.at)) o.set(w.pub, { ...w, id, direct: !!this.peers.get(id)?.up }); } return o; }
 }
+/** Can devices on other networks reach this one? Asks two address servers what they see. A network that answers with a
+    different door each time ("strict") only connects to people whose own network is easy to reach. */
+Mesh.test = async (ice = Settings.ice()) => {
+  if (!window.RTCPeerConnection) return { kind: 'none', turn: null };
+  const pc = new RTCPeerConnection({ iceServers: ice }), doors = new Map(); let turn = false; pc.createDataChannel('t');
+  pc.onicecandidate = e => { const c = e.candidate; if (!c?.candidate) return; if (c.type === 'relay') turn = true; if (c.type === 'srflx' && c.protocol === 'udp') { const k = [c.address, c.relatedAddress, c.relatedPort].join(); doors.set(k, (doors.get(k) || new Set()).add(c.port)); } };
+  try { await pc.setLocalDescription(await pc.createOffer()); await new Promise(r => { const t = setTimeout(r, 9000); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); setTimeout(r, 50); } }; }); } finally { pc.close(); }
+  return { kind: !doors.size ? 'blocked' : [...doors.values()].some(s => s.size > 1) ? 'strict' : 'open', turn: ice.some(s => [s.urls].flat().some(u => /^turns?:/.test(u))) ? turn : null };
+};
+Mesh.verdict = r => (r.turn ? 'Your TURN server answers, so calls and files can always get through. ' : r.turn === false ? 'Your TURN server didn\'t answer. Check its address, user and password. ' : '') + ({ open: 'This network is good for direct connections.', strict: 'This network is strict. Calls and files reach most people at home, but not someone on another strict network.', blocked: 'This network blocks direct connections to other networks. Text still works.', none: 'This browser can\'t make direct connections. Text still works.' })[r.kind] + (r.turn === null && (r.kind === 'strict' || r.kind === 'blocked') ? ' A TURN server would fix that.' : '');
 addEventListener('pagehide', () => { for (const s of globalThis.Spaces?.all || []) s.mesh.say('bye', {}); });

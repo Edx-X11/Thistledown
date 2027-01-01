@@ -4,7 +4,7 @@
 
 **I miss messages sent while I was away.** Somebody who has them needs to be online. [A keeper](Keeper) fixes that for the whole space.
 
-**Messages arrive, but calls and files don't.** Your networks won't allow a direct connection. Try another network, or put a TURN server under **Settings, Privacy and network**.
+**Messages arrive, but calls and files don't.** Your networks won't allow a direct connection. Press **Test this network** under **Settings, Privacy and network** on both sides to see whose it is. Try another network, or put a TURN server under **Settings, Privacy and network**.
 
 **"The microphone isn't allowed."** Allow it in the browser's settings for the page, then join again. On a Mac, also allow the browser under **System Settings, Privacy & Security, Microphone**.
 
