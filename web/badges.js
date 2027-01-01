@@ -5,7 +5,9 @@
 'use strict';
 const Badges = (() => {
   /** Public keys of the people who make Thistledown. A public key is no secret: it's in every friend code. */
-  const TEAM = {};
+  const TEAM = { // RedBaa (Maddie/Matta, E_DX)
+    'BNJw_Wa1gJHYMhk2GvtbcPy7OC4xYU-EghELfMINKYyH9YJC-nYNVOX-T8YhRdkwm-kTwdE23bsddCaCZxt5Dzg': 'founder',
+  };
   const KINDS = {
     staff: ['Staff', 'thistle', 'Works on Thistledown'], early: ['Early supporter', 'sprout', 'Was here near the start'], helper: ['Helper', 'heart', 'Helps people find their way'], bug: ['Bug hunter', 'bug', 'Found problems and reported them'], maker: ['Maker', 'spanner', 'Helped build Thistledown'], artist: ['Artist', 'brush', 'Made art or themes for Thistledown'], bots: ['Bot maker', 'bolt', 'Makes bots and scripts for everyone'], words: ['Translator', 'globe', 'Translates Thistledown'],
   };
