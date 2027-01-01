@@ -82,6 +82,11 @@ func (l *Lan) Say(tag, data string) {
 				}
 			}
 		}
+		if len(l.outs) == 0 { // Android doesn't tell apps about its networks, but sends from the right one by itself
+			if c, err := net.DialUDP("udp4", nil, group); err == nil {
+				l.outs = append(l.outs, c)
+			}
+		}
 	}
 	for _, c := range l.outs {
 		c.Write(b)

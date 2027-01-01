@@ -4,33 +4,40 @@
    from there. Both are one person on the network: one nickname, the same channels, and what was missed is filled in. */
 'use strict';
 const Own = {
-  mesh: null, links: new Map(), users: new Map(), told: '',
+  /** Only a computer keeps IRC for the others. The Android app can be on IRC by itself, but uses the computer when it's around. */
+  get base() { return Store.core && !Store.mobile; },
+  mesh: null, began: 0, links: new Map(), users: new Map(), told: '',
   async start() {
-    if (this.mesh || (Store.core && !Settings.v.carry) || !Me.jwk?.d) return; const secret = hex(await sha('thistledown-own:' + Me.jwk.d)); if (this.mesh) return;
-    this.mesh = new Mesh(secret, { presence: () => this.presence(), barred: p => p !== Me.pub, event: (k, d, who, id) => { if (k === 'people') this.look(); else if (k === 'own' && who?.pub === Me.pub) this.hear(id, d); } }); await this.mesh.start();
+    if (this.mesh || (this.base && !Settings.v.carry) || !Me.jwk?.d) return; const secret = hex(await sha('thistledown-own:' + Me.jwk.d)); if (this.mesh) return;
+    this.mesh = new Mesh(secret, { presence: () => this.presence(), barred: p => p !== Me.pub, event: (k, d, who, id) => { if (k === 'people') this.look(); else if (k === 'own' && who?.pub === Me.pub) this.hear(id, d); } }); this.began = Date.now(); await this.mesh.start();
   },
   async stop() { const m = this.mesh; this.mesh = null; this.users.clear(); this.links.clear(); await m?.stop(); },
   get nets() { return Nets.all.filter(n => !n.twitch); },
-  presence() { return { own: 1, core: Store.core, name: ({ darwin: 'your Mac', windows: 'your PC', linux: 'your Linux computer' })[Store.info.platform] || 'your computer', nets: Store.core ? this.nets.slice(0, 20).map(n => ({ id: n.d.id, name: n.d.name, host: n.d.host || '', nick: n.nick, up: n.up })) : [] }; },
+  presence() { return { own: 1, core: this.base, name: ({ darwin: 'your Mac', windows: 'your PC', linux: 'your Linux computer' })[Store.info.platform] || 'your computer', nets: this.base ? this.nets.slice(0, 20).map(n => ({ id: n.d.id, name: n.d.name, host: n.d.host || '', port: n.d.port, tls: !!n.d.tls, any: !!n.d.any, nick: n.nick, up: n.up })) : [] }; },
   /** The computer that carries IRC for this device, if one is around. */
-  get home() { if (Store.core || !this.mesh) return null; let b = null; for (const [id, w] of this.mesh.people) if (w.pub === Me.pub && w.state.core && Array.isArray(w.state.nets) && (!b || (w.state.nets.length - b.nets.length || w.since - b.since) > 0)) b = { id, name: oneLine(w.state.name, 30) || 'your computer', nets: w.state.nets, since: w.since }; return b; },
+  get home() { if (this.base || !this.mesh) return null; let b = null; for (const [id, w] of this.mesh.people) if (w.pub === Me.pub && w.state.core && Array.isArray(w.state.nets) && (!b || (w.state.nets.length - b.nets.length || w.since - b.since) > 0)) b = { id, name: oneLine(w.state.name, 30) || 'your computer', nets: w.state.nets, since: w.since }; return b; },
   direct(id) { return !!this.mesh?.peers.get(id)?.up; },
 
   /** Somebody came, left or changed. */
   look() {
-    if (!this.mesh) return; if (Store.core) { for (const id of this.users.keys()) if (!this.mesh.people.has(id)) this.users.delete(id); return; }
+    if (!this.mesh) return; if (this.base) { for (const id of this.users.keys()) if (!this.mesh.people.has(id)) this.users.delete(id); return; }
     const h = this.home, gone = Settings.v.notHere || [];
-    for (const n of this.nets) if (n.via && (!h || n.via !== h.id)) { n.via = null; n.down('Lost touch with your computer'); n.set('Waiting for your computer'); }
+    for (const n of this.nets) if (n.via && (!h || n.via !== h.id)) { n.via = null; n.down('Lost touch with your computer'); if (!Store.core) n.set('Waiting for your computer'); }
     if (!h) return; for (const o of h.nets.slice(0, 20)) {
       if (!o || !/^[\w-]{1,40}$/.test(o.id || '') || gone.includes(o.id)) continue; const n = this.nets.find(x => x.d.id === o.id) || this.nets.find(x => !x.d.ws && !x.carries && x.d.host && x.d.host === o.host && !h.nets.some(y => y?.id === x.d.id));
-      if (!n) { Nets.add({ id: o.id, name: oneLine(o.name, 40) || 'IRC', host: oneLine(o.host, 120), port: 6697, tls: true, nick: oneLine(o.nick, 40) || 'me', auto: true, join: [] }).catch(oops); continue; }
-      n.carries = o.id; if (n.d.ws || n.quit) continue; if (o.up && (!n.via || (!n.up && Date.now() - n.asked > 20000))) n.connect(); else if (!o.up) { if (n.via) { n.via = null; n.down(''); } n.set(`Not connected on ${h.name}`); }
+      if (!n) { Nets.add({ id: o.id, name: oneLine(o.name, 40) || 'IRC', host: oneLine(o.host, 120), port: +o.port || 6697, tls: o.tls !== false, any: !!o.any, nick: oneLine(o.nick, 40) || 'me', auto: true, join: [] }).catch(oops); continue; }
+      n.carries = o.id; if (n.d.ws || n.quit) continue; if (o.up && (!n.via || (!n.up && Date.now() - n.asked > 20000))) n.connect(); else if (!o.up && (n.via || !Store.core)) { if (n.via) { n.via = null; n.down(''); } if (!Store.core) n.set(`Not connected on ${h.name}`); }
     }
     tellAll('people', this);
   },
+  /** Does the computer have this network, connected? */
+  offer(n, h = this.home) { return h?.nets.find(o => o?.id === (n.carries || n.d.id)) || h?.nets.find(o => o && n.d.host && o.host === n.d.host); },
+  offers(n) { return !!this.offer(n)?.up; },
+  /** Just opened: the computer may not have answered yet. */
+  early() { return Store.mobile && Date.now() - (this.began || (this.began = Date.now())) < 7000; },
   /** This device wants a network it can't open itself. */
   attach(n) {
-    const h = this.home, o = h?.nets.find(o => o?.id === (n.carries || n.d.id)) || h?.nets.find(o => o && n.d.host && o.host === n.d.host); n.pipe = null; n.via = null; if (!o?.up) return n.set(h && o ? `Not connected on ${h.name}` : 'Waiting for your computer');
+    const h = this.home, o = this.offer(n, h); clearInterval(n.ping); n.pipe = null; n.via = null; if (!o?.up) return n.set(h && o ? `Not connected on ${h.name}` : 'Waiting for your computer');
     n.carries = o.id; n.via = h.id; n.asked = Date.now(); n.set('Connecting'); let last = 0; for (const r of n.rooms.values()) for (const m of r.lines) if (!m.sys && m.t > last) last = m.t;
     n.pipe = { send: l => this.send(h.id, { n: o.id, l }), close: () => { if (n.via === h.id) { n.via = null; this.send(h.id, { off: o.id }); n.down(''); } } }; this.send(h.id, { at: o.id, s: last });
   },
@@ -48,15 +55,15 @@ const Own = {
     const go = () => { while (l.wait.has(l.next)) { const x = l.wait.get(l.next); l.wait.delete(l.next++); for (const y of x) try { this.take(id, y); } catch (e) { console.warn(e); } } clearTimeout(l.gap); if (l.wait.size) l.gap = setTimeout(() => { if (l.wait.size) { l.next = Math.min(...l.wait.keys()); go(); } }, 8000); }; go();
   },
   take(id, x) {
-    if (!x || typeof x !== 'object') return; if (Store.core) return this.serve(id, x);
-    const n = this.nets.find(n => n.via === id && n.carries === x.n); if (!n) return; if (x.down !== undefined) { n.via = null; n.down(oneLine(x.down, 300)); return n.set('Not connected on your computer'); } if (typeof x.l === 'string') n.hear(ircParse(x.l), x.l);
+    if (!x || typeof x !== 'object') return; if (this.base) return this.serve(id, x);
+    const n = this.nets.find(n => n.via === id && n.carries === x.n); if (!n) return; if (x.down !== undefined) { n.via = null; n.down(oneLine(x.down, 300)); if (!Store.core) n.set('Not connected on your computer'); return; } if (typeof x.l === 'string') n.hear(ircParse(x.l), x.l);
   },
 
   // ---- on the computer
   serve(id, x) {
     if (x.add) { const a = x.add, s = (k, n = 200) => String(a[k] ?? '').replace(/[\r\n\0]/g, ' ').slice(0, n), d = { name: oneLine(a.name, 40) || 'IRC', host: s('host').trim(), port: +a.port || 6697, tls: !!a.tls, any: !!a.any, ws: /^wss?:\/\//.test(a.ws || '') ? s('ws') : '', nick: s('nick', 40), acct: s('acct'), sasl: s('sasl'), pass: s('pass'), real: s('real'), perform: manyLines(a.perform, 2000), auto: true, join: (Array.isArray(a.join) ? a.join : []).slice(0, 50).filter(c => typeof c?.name === 'string').map(c => ({ name: c.name.split(/[\s,]/)[0].slice(0, 100), key: '' })) }; if ((!d.host && !d.ws) || !d.nick || this.nets.length >= 20) return; toast(`Your other device added ${d.name}`); return Nets.add(d).catch(oops); }
     const n = this.nets.find(n => n.d.id === (x.at || x.off || x.n)); if (!n) return; let on = this.users.get(id); if (!on) this.users.set(id, on = new Set());
-    if (x.off) return on.delete(n); if (x.at) { on.add(n); return n.up ? this.snap(n, id, +x.s || 0) : this.send(id, { n: n.d.id, down: '' }); } if (typeof x.l !== 'string' || !on.has(n) || !n.up || x.l.length > 4000 || /[\r\n\0]/.test(x.l)) return;
+    if (x.off) return on.delete(n); if (x.at) { on.add(n); if (n.up && n.nick !== n.d.nick) setTimeout(() => n.up && n.raw('NICK ' + n.d.nick), 4000); return n.up ? this.snap(n, id, +x.s || 0) : this.send(id, { n: n.d.id, down: '' }); } if (typeof x.l !== 'string' || !on.has(n) || !n.up || x.l.length > 4000 || /[\r\n\0]/.test(x.l)) return;
     const m = ircParse(x.l), p = m.p; switch (m.cmd) {
       case 'PING': case 'PONG': case 'QUIT': case 'USER': case 'PASS': case 'CAP': case 'AUTHENTICATE': case 'CHATHISTORY': return;
       case 'JOIN': for (const c of (p[0] || '').split(',')) if (c) n.join(c, p[1]); return; case 'PART': return n.part(n.low(p[0] || ''));
@@ -72,7 +79,7 @@ const Own = {
   say(n, r, m, batch) { const t = [batch && 'batch=' + batch, 'time=' + new Date(m.t).toISOString(), (m.real ? 'msgid=' : 'td/id=') + ircTag(m.id), m.re && '+draft/reply=' + ircTag(m.re)].filter(Boolean).join(';'); return `@${t} :${m.own ? n.nick : m.nick}!u@home ${m.kind === 'notice' ? 'NOTICE' : 'PRIVMSG'} ${r.type === 'dm' && !m.own ? n.nick : r.name} :${m.kind === 'me' ? `\x01ACTION ${m.text}\x01` : m.text}`.replace(/[\r\n\0]/g, ' '); },
   all(n, l) { for (const [id, on] of this.users) if (on.has(n)) this.send(id, { n: n.d.id, l }); },
   /** Gives every message a name and a time, so both devices know it's the same one. */
-  mark(l) { if (!Store.core) return l; const m = ircParse(l); if ((m.cmd !== 'PRIVMSG' && m.cmd !== 'NOTICE') || m.tags.batch) return l; const t = [!m.tags.msgid && 'td/id=' + b64(rnd(9)), !m.tags.time && 'time=' + new Date().toISOString()].filter(Boolean).join(';'); return !t ? l : l[0] === '@' ? `@${t};${l.slice(1)}` : `@${t} ${l}`; },
+  mark(l) { if (!this.base) return l; const m = ircParse(l); if ((m.cmd !== 'PRIVMSG' && m.cmd !== 'NOTICE') || m.tags.batch) return l; const t = [!m.tags.msgid && 'td/id=' + b64(rnd(9)), !m.tags.time && 'time=' + new Date().toISOString()].filter(Boolean).join(';'); return !t ? l : l[0] === '@' ? `@${t};${l.slice(1)}` : `@${t} ${l}`; },
   /** A line from the server, on its way to your other devices. */
   pass(n, m, l) { if (!this.users.size || !n.up) return; if (m.cmd === '001') { for (const [id, on] of this.users) if (on.has(n)) this.snap(n, id, Date.now() - 36e5); return; } if (['PING', 'PONG', 'CAP', 'AUTHENTICATE', '005', '900', '903', '904', '376', '422', '372', '375'].includes(m.cmd)) return; this.all(n, l); },
   lost(n, why) { for (const [id, on] of this.users) if (on.has(n)) { on.delete(n); this.send(id, { n: n.d.id, down: why || '' }); } this.news(); },
@@ -84,7 +91,7 @@ const Own = {
     for (const l of [...o, ...names]) this.send(id, { n: n.d.id, l });
   },
   /** Tells the others when a network comes, goes or connects. */
-  news() { if (!Store.core || !this.mesh) return; const j = JSON.stringify(this.presence()); if (j !== this.told) { this.told = j; this.mesh.hello(); } },
+  news() { if (!this.base || !this.mesh) return; const j = JSON.stringify(this.presence()); if (j !== this.told) { this.told = j; this.mesh.hello(); } },
 };
 hear('spaces', soon(() => Own.news(), 300));
 addEventListener('pagehide', () => { Own.mesh?.say('bye', {}); });

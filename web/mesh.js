@@ -4,17 +4,19 @@
    text for people whose networks won't allow one. Files, voice and video only ever go directly. */
 'use strict';
 const Relays = (() => {
-  const KIND = 25118, all = new Map(), tags = new Map(), seen = new Set(); let key = null, urls = []; // 20000 to 29999 are passed on, never stored
+  const KIND = 25118, all = new Map(), tags = new Map(), seen = new Set(), later = new Map(); let key = null, urls = []; // 20000 to 29999 are passed on, never stored
   const ask = ws => { if (ws.readyState === 1 && tags.size) ws.send(JSON.stringify(['REQ', 'edx', { kinds: [KIND], '#t': [...tags.keys()], limit: 1 }])); }, again = soon(() => { for (const w of all.values()) ask(w); }, 30);
   function connect(u, tries) {
     if (!urls.includes(u)) return; let ws; try { ws = new WebSocket(u); } catch { return; }
     ws.onopen = () => { if (!urls.includes(u)) return ws.close(); tries = 0; all.set(u, ws); ask(ws); tellAll('relays'); };
     ws.onmessage = e => { if (typeof e.data !== 'string' || e.data.length > 90000) return; let m; try { m = JSON.parse(e.data); } catch { return; } const v = m[2]; if (m[0] !== 'EVENT' || v?.kind !== KIND || typeof v.id !== 'string' || typeof v.content !== 'string' || v.pubkey === key.pub || seen.has(v.id)) return; seen.add(v.id); if (seen.size > 5000) seen.delete(seen.values().next().value); for (const t of v.tags || []) if (t[0] === 't') tags.get(t[1])?.(v.content); };
-    ws.onclose = () => { if (all.get(u) === ws) all.delete(u); tellAll('relays'); setTimeout(() => connect(u, tries + 1), Math.min(300000, 3000 * 2 ** tries)); };
+    ws.onclose = () => { if (all.get(u) === ws) all.delete(u); tellAll('relays'); clearTimeout(later.get(u)); later.set(u, setTimeout(() => { later.delete(u); connect(u, tries + 1); }, Math.min(300000, 3000 * 2 ** tries))); };
     ws.onerror = () => {};
   }
+  /** The network came back or changed: whatever was waiting to try again does so now, and old lines are dropped. */
+  const now = () => { for (const w of all.values()) w.close(); for (const [u, t] of later) { clearTimeout(t); later.delete(u); connect(u, 0); } };
   return {
-    DEFAULT: PatchRelay.RELAYS, start(list) { key ||= new PatchRelay.Key(); const old = urls; urls = list; for (const [u, w] of all) if (!urls.includes(u)) w.close(); for (const u of urls) if (!old.includes(u)) connect(u, 0); },
+    now, DEFAULT: PatchRelay.RELAYS, start(list) { key ||= new PatchRelay.Key(); const old = urls; urls = list; for (const [u, w] of all) if (!urls.includes(u)) w.close(); for (const u of urls) if (!old.includes(u)) connect(u, 0); },
     tag(t, f) { f ? tags.set(t, f) : tags.delete(t); again(); }, get up() { return all.size; },
     async say(tag, content) { const open = [...all.values()].filter(w => w.readyState === 1); if (!open.length) return 0; const v = { pubkey: key.pub, created_at: Math.floor(Date.now() / 1000), kind: KIND, tags: [['t', tag]], content }, id = await sha(JSON.stringify([0, v.pubkey, v.created_at, v.kind, v.tags, v.content])), t = JSON.stringify(['EVENT', { id: hex(id), ...v, sig: await key.sign(id) }]); for (const w of open) w.send(t); return open.length; },
   };

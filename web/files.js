@@ -20,7 +20,7 @@ const Files = (() => {
   /** An address for showing it here. Only for kinds that can't run anything. */
   async function url(f) { let u = urls.get(f.root); if (u) return u; const b = await blob({ ...f, type: shown(f) ? f.type : 'application/octet-stream' }); if (!b) return null; u = URL.createObjectURL(b); urls.set(f.root, u); return u; }
   const shown = f => { const t = kind(f.type); return /^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(t) ? 'image' : /^video\/(mp4|webm|ogg|quicktime)$/.test(t) ? 'video' : /^audio\/(mpeg|mp4|ogg|webm|wav|x-wav|flac|aac|x-m4a)$/.test(t) ? 'audio' : ''; };
-  async function keepCopy(f) { const b = await blob(f); if (!b) throw new Error('That file isn\'t here yet.'); const u = URL.createObjectURL(new Blob([b], { type: 'application/octet-stream' })), a = h('a', { href: u, download: f.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+  async function keepCopy(f) { const b = await blob(f); if (!b) throw new Error('That file isn\'t here yet.'); await saveFile(new Blob([b], { type: 'application/octet-stream' }), f.name); }
 
   /** Keeps a copy of something that came from a Matrix server, which has no pieces or fingerprints of its own. */
   async function keepAs(root, b) { const n = Math.ceil(b.size / PIECE) || 1; for (let i = 0; i < n; i++) await Store.piece.put(root, i + 1, new Uint8Array(await b.slice(i * PIECE, (i + 1) * PIECE).arrayBuffer())); await Store.save('file.' + root, { size: b.size, n, done: true }); }

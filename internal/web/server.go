@@ -75,6 +75,20 @@ func (s *Server) Start(addr string) error {
 	return nil
 }
 
+// Awake makes sure the address still answers, and opens it again if a sleeping phone took it away.
+func (s *Server) Awake() error {
+	if c, err := net.DialTimeout("tcp4", s.host, 2*time.Second); err == nil {
+		c.Close()
+		return nil
+	}
+	l, err := net.Listen("tcp4", s.host)
+	if err != nil {
+		return err
+	}
+	go (&http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second}).Serve(l)
+	return nil
+}
+
 func (s *Server) Address() string { return s.host }
 func (s *Server) URL() string     { return "http://" + s.host + "/?k=" + s.Token }
 

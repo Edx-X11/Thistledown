@@ -2,3 +2,7 @@
 /build/
 /shots/
 __pycache__/
+/android/app/src/main/jniLibs/
+/android/.gradle/
+/android/**/build/
+*.jks
