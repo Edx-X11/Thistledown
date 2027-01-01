@@ -39,7 +39,7 @@ function mxHtml(text, names = new Map()) {
 }
 
 class Matrix {
-  constructor(d) { this.d = d; this.id = 'mx' + d.id; this.kind = 'matrix'; this.rooms = new Map(); this.spaces = new Map(); this.unread = new Map(); this.up = false; this.status = 'Not connected'; this.direct = {}; this.ignored = new Set(); this.names = new Map(); this.pics = new Map(); this.txn = 0; this.files = true; d.nick ||= d.user.slice(1).split(':')[0]; }
+  constructor(d) { this.d = d; this.id = 'mx' + d.id; this.kind = 'matrix'; this.app = 'matrix'; this.cmds = ['join', 'leave', 'msg', 'nick', 'topic', 'invite', 'kick', 'ban']; this.rooms = new Map(); this.spaces = new Map(); this.unread = new Map(); this.up = false; this.status = 'Not connected'; this.direct = {}; this.ignored = new Set(); this.names = new Map(); this.pics = new Map(); this.txn = 0; this.files = true; d.nick ||= d.user.slice(1).split(':')[0]; }
   get name() { return this.d.name || this.d.user.split(':').slice(1).join(':'); } get icon() { return null; } get dm() { return false; } get me() { return this.d.user; }
   key(c) { return this.id + '/' + c; } chan(c) { return this.rooms.get(c); } commands() { return []; } level() { return 0; } read(c) { Space.prototype.read.call(this, c); this.seen(c); } get msgs() { return { get: c => this.rooms.get(c)?.lines }; }
   get chans() { const rank = r => r.invite ? 0 : r.type === 'dm' ? 2 : r.cat ? 3 : 1; return [...this.rooms.values()].filter(r => !r.gone).sort((a, b) => rank(a) - rank(b) || (a.cat || '').localeCompare(b.cat || '') || (a.type === 'dm' ? b.last - a.last : 0) || a.name.localeCompare(b.name)); }

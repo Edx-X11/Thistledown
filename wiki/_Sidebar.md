@@ -5,6 +5,8 @@
 - [Friends and calls](Friends-and-Calls)
 - [IRC](IRC)
 - [Matrix](Matrix)
+- [XMPP](XMPP)
+- [Twitch chat](Twitch)
 - [Rich presence](Rich-Presence)
 - [Game servers](Game-Servers)
 - [Keeper](Keeper)
