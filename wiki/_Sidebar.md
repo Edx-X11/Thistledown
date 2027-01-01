@@ -4,6 +4,7 @@
 - [Spaces](Spaces)
 - [Friends and calls](Friends-and-Calls)
 - [IRC](IRC)
+- [Matrix](Matrix)
 - [Rich presence](Rich-Presence)
 - [Game servers](Game-Servers)
 - [Keeper](Keeper)

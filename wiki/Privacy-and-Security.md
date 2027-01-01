@@ -16,6 +16,7 @@ Nobody outside the project has reviewed this yet. If someone could be hurt by a 
 | People you connect to | Your IP address, profile and what you send |
 | Relays (public Nostr ones) | Your IP address, when you're active, and sealed data |
 | Cloudflare and Google's STUN servers | Your IP address, when you connect to someone |
+| Your Matrix server, if you sign in to one | Your IP address, when you're active, and everything in rooms that aren't end-to-end encrypted. So can the servers of others in the room |
 | Your local network | That Thistledown is running, and sealed data |
 | GitHub, Bluesky, Cloudflare's DNS | Only if you press **Check** on someone's connections: your IP address and the name you looked up |
 | Spotify's picture server | Only if you show your music: a request for the cover, from the device that's playing it |

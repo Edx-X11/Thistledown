@@ -51,6 +51,9 @@ type Server struct {
 	pages map[*page]bool
 	left  time.Time
 	link  string
+
+	waiting string // the one address a Matrix sign-in may come back to
+	until   time.Time
 }
 
 func New(st *store.Store, info Info) *Server {
@@ -115,7 +118,29 @@ func (s *Server) Link(u string) {
 	s.mu.Unlock()
 }
 
-const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; media-src 'self' data: blob: https:; connect-src 'self' ws: wss: blob: https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.github.com https://public.api.bsky.app https://cloudflare-dns.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+// signedIn is where a Matrix server sends the browser afterwards. Only the address the window asked for works, and only
+// once, so a website can't sign somebody in to an account that isn't theirs.
+func (s *Server) signedIn(w http.ResponseWriter, n, token string) {
+	s.mu.Lock()
+	ok := s.waiting != "" && same(n, s.waiting) && time.Now().Before(s.until) && token != "" && len(token) < 4096 && !strings.ContainsAny(token, " \r\n") && len(s.pages) > 0
+	if ok {
+		s.waiting = ""
+		for p := range s.pages {
+			go p.tell(note{Op: "matrix", Data: n + " " + token})
+			break
+		}
+	}
+	s.mu.Unlock()
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	say := "That's it. You can close this tab and go back to Thistledown."
+	if !ok {
+		w.WriteHeader(http.StatusForbidden)
+		say = "That sign-in has run out. Start it again in Thistledown."
+	}
+	io.WriteString(w, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Thistledown</title><body style="font:20px system-ui;background:#160c12;color:#f1dfe3;display:grid;place-items:center;min-height:90vh;text-align:center"><p>`+say)
+}
+
+const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; media-src 'self' data: blob: https:; connect-src 'self' ws: wss: blob: https: http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
 
 func (s *Server) cookie() string {
 	_, port, _ := strings.Cut(s.host, ":")
@@ -145,6 +170,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		http.SetCookie(w, &http.Cookie{Name: s.cookie(), Value: s.Token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
 		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	if n, ok := strings.CutPrefix(r.URL.Path, "/matrix/"); ok && r.Method == "GET" {
+		s.signedIn(w, n, r.URL.Query().Get("loginToken"))
 		return
 	}
 	c, err := r.Cookie(s.cookie())
@@ -254,6 +283,14 @@ func (s *Server) do(name string, body io.Reader) (any, error) {
 		return ok, s.S.Append(q.Key, b)
 	case "log-forget":
 		s.S.Forget(q.Key)
+		return ok, nil
+	case "matrix": // the window is about to send somebody to their Matrix server's own page
+		if len(q.Key) < 20 || len(q.Key) > 64 {
+			return nil, errors.New("that name can't be used")
+		}
+		s.mu.Lock()
+		s.waiting, s.until = q.Key, time.Now().Add(15*time.Minute)
+		s.mu.Unlock()
 		return ok, nil
 	case "say": // what a copy with no window has to report
 		fmt.Println(time.Now().Format("15:04"), strings.Join(strings.Fields(q.Key), " "))

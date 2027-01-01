@@ -3,7 +3,7 @@
 <h1 align="center">Thistledown</h1>
 
 <p align="center"><b>Straight to your friends.</b><br>
-Spaces, calls and files that go straight between friends. IRC lives here too.<br>
+Spaces, calls and files that go straight between friends. IRC and Matrix live here too.<br>
 Themed with <a href="https://github.com/Edx-X11/E_DX-Rose">E_DX Rose</a>, scripted in <a href="https://script.etworks.xyz/">RBIScript</a>, with the Patch from <a href="https://github.com/Edx-X11/Thistle">Thistle</a>.</p>
 
 <p align="center"><a href="https://edx-x11.github.io/Thistledown/app/">Open it in your browser</a> · <a href="https://github.com/Edx-X11/Thistledown/releases/latest">Downloads</a> · <a href="https://github.com/Edx-X11/Thistledown/wiki">Guide</a></p>
@@ -19,6 +19,7 @@ Thistledown is the fluff that carries a thistle's seeds from place to place on t
 - **Media.** Pictures, GIFs, video, music, voice messages and any file up to 4 GB. Big ones come from several people at once.
 - **Friends.** Private chats and calls, encrypted with a key only the two of you can work out.
 - **IRC.** TLS, SASL, server history, typing, replies and reactions where the network has them, channel browsing, nick colours and mIRC formatting.
+- **Matrix.** Sign in to matrix.org or any other server. Rooms, private chats, files, replies and reactions. Encrypted rooms can't be read yet. [How](wiki/Matrix.md)
 - **Extras**, built in, that people add to other apps with mods: music controls, clean links, saved messages and reminders, word swaps, coloured code, zooming, and who joined a call read aloud.
 - **Rich presence.** What you're playing, hearing or making: by hand, from a script, or noticed by itself if you turn that on. Games that support Discord's rich presence work while Discord is closed. Spotify shows the song, a moving bar and a link. [How](wiki/Rich-Presence.md)
 - **Profile styles.** Design your own card in RBIScript and CSS. Others see it; it can't touch anything else. [How](wiki/Profile-Styles.md)
@@ -85,13 +86,14 @@ flowchart LR
   W -.->|"sealed introductions"| R["Public Nostr relays"]
   E -.->|"sealed introductions"| L["Your local network"]
   E <-->|"TLS"| I["IRC networks"]
+  W <-->|"HTTPS"| M["Your Matrix server"]
 ```
 
 [How it works](wiki/How-It-Works.md), step by step.
 
 ## The guide
 
-[Getting started](wiki/Getting-Started.md) · [Spaces](wiki/Spaces.md) · [Friends and calls](wiki/Friends-and-Calls.md) · [IRC](wiki/IRC.md) · [Rich presence](wiki/Rich-Presence.md) · [Game servers](wiki/Game-Servers.md) · [Bots and scripts](wiki/Bots-and-Scripts.md) · [Themes](wiki/Themes.md) · [Keeper](wiki/Keeper.md) · [Privacy and security](wiki/Privacy-and-Security.md) · [How it works](wiki/How-It-Works.md) · [When something goes wrong](wiki/Troubleshooting.md)
+[Getting started](wiki/Getting-Started.md) · [Spaces](wiki/Spaces.md) · [Friends and calls](wiki/Friends-and-Calls.md) · [IRC](wiki/IRC.md) · [Matrix](wiki/Matrix.md) · [Rich presence](wiki/Rich-Presence.md) · [Game servers](wiki/Game-Servers.md) · [Bots and scripts](wiki/Bots-and-Scripts.md) · [Themes](wiki/Themes.md) · [Keeper](wiki/Keeper.md) · [Privacy and security](wiki/Privacy-and-Security.md) · [How it works](wiki/How-It-Works.md) · [When something goes wrong](wiki/Troubleshooting.md)
 
 ## Licence
 

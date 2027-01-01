@@ -24,6 +24,7 @@ Save a backup on one and use it on the other. Both stay you, and they catch each
 | Linux, Chromium | Everything in the automated tests: two and three people, calls, files, IRC |
 | The web version, Chromium | The same, apart from IRC |
 | Windows and Mac | The program builds and its own tests pass on both. The window and calls haven't been tried there by the tests |
+| Matrix | Against a small stand-in server made for the tests, not a real one |
 | FreeBSD | Built, not yet run |
 | Firefox and Safari | Not yet |
 | Real games, Spotify, and music on a Mac or Windows | Not yet: the tests use a pretend game and a pretend player on Linux |

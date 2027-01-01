@@ -1,6 +1,6 @@
 # Thistledown
 
-Spaces, calls and files straight between friends, and a full IRC client.
+Spaces, calls and files straight between friends, and a client for IRC and Matrix.
 
 Thistledown is the fluff that carries a thistle's seeds on the wind. Your messages travel the same way, straight to your friends' devices whenever they can connect.
 
@@ -10,6 +10,7 @@ Thistledown is the fluff that carries a thistle's seeds on the wind. Your messag
 - [Spaces](Spaces): channels, roles, emoji
 - [Friends and calls](Friends-and-Calls)
 - [IRC](IRC), and the Patch
+- [Matrix](Matrix)
 - [Rich presence](Rich-Presence): games, music and what you're making
 - [Game servers](Game-Servers)
 - [Keeper](Keeper): messages that wait for you

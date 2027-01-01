@@ -22,8 +22,11 @@ const Files = (() => {
   const shown = f => { const t = kind(f.type); return /^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(t) ? 'image' : /^video\/(mp4|webm|ogg|quicktime)$/.test(t) ? 'video' : /^audio\/(mpeg|mp4|ogg|webm|wav|x-wav|flac|aac|x-m4a)$/.test(t) ? 'audio' : ''; };
   async function keepCopy(f) { const b = await blob(f); if (!b) throw new Error('That file isn\'t here yet.'); const u = URL.createObjectURL(new Blob([b], { type: 'application/octet-stream' })), a = h('a', { href: u, download: f.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 
+  /** Keeps a copy of something that came from a Matrix server, which has no pieces or fingerprints of its own. */
+  async function keepAs(root, b) { const n = Math.ceil(b.size / PIECE) || 1; for (let i = 0; i < n; i++) await Store.piece.put(root, i + 1, new Uint8Array(await b.slice(i * PIECE, (i + 1) * PIECE).arrayBuffer())); await Store.save('file.' + root, { size: b.size, n, done: true }); }
+
   /** Fetches a file from whoever in this space has it. Several asks for the same one share the work. */
-  function get(space, f) { if (!good(f)) return Promise.reject(new Error('That file\'s details are damaged.')); let j = jobs.get(f.root); if (!j) { j = { f, done: 0, n: Math.ceil(f.size / PIECE), from: new Map(), space }; j.promise = fetchAll(j).finally(() => { jobs.delete(f.root); tellAll('file', f.root); }); jobs.set(f.root, j); } return j.promise; }
+  function get(space, f) { if (space.fetchFile) { let j = jobs.get(f.root); if (!j) { j = { f, done: 0, n: 1 }; j.promise = space.fetchFile(f).finally(() => { jobs.delete(f.root); tellAll('file', f.root); }); jobs.set(f.root, j); } return j.promise; } if (!good(f)) return Promise.reject(new Error('That file\'s details are damaged.')); let j = jobs.get(f.root); if (!j) { j = { f, done: 0, n: Math.ceil(f.size / PIECE), from: new Map(), space }; j.promise = fetchAll(j).finally(() => { jobs.delete(f.root); tellAll('file', f.root); }); jobs.set(f.root, j); } return j.promise; }
   async function fetchAll(j) {
     const { f, space } = j; if (await have(f.root)) return; let sums = null; const m = space.mesh, need = [], flying = new Map(); let next = 0, failed = null, wake = () => {};
     j.man = async (id, d) => { if (!d.has) return; if (!sums) { const s = unb64(d.sums || ''); if (s.length !== j.n * 32 || hex(await sha(s)) !== f.root) return; if (!sums) { sums = s; await Store.piece.put(f.root, 0, sums); const old = await meta(f.root); for (let i = 0; i < j.n; i++) if (old && await Store.piece.get(f.root, i + 1)) j.done++; else need.push(i); if (!old) await Store.save('file.' + f.root, { size: f.size, n: j.n, done: false }); j.ready = true; } } while (!j.ready) await wait(20); j.from.set(id, 0); wake(); };
@@ -60,5 +63,5 @@ const Files = (() => {
   async function clean(file) { if (!Settings.strip || file.type !== 'image/jpeg') return file; try { const { c } = await fit(file, 1e5), b = await new Promise(r => c.toBlob(r, 'image/jpeg', .93)); return b ? new File([b], file.name, { type: 'image/jpeg' }) : file; } catch { return file; } }
   /** Size and a tiny blurred stand-in, so the page doesn't jump while a picture is on its way. */
   async function look(file) { if (shown({ type: file.type }) !== 'image') return {}; try { const { c, w, h: hh } = await fit(file, 24); return { w, h: hh, tiny: small(c, 900) || undefined }; } catch { return {}; } }
-  return { add, get, have, blob, url, shown, good, keepCopy, asked, bytesIn, pic, goodPic, clean, look, jobs };
+  return { add, get, have, keepAs, blob, url, shown, good, keepCopy, asked, bytesIn, pic, goodPic, clean, look, jobs };
 })();
