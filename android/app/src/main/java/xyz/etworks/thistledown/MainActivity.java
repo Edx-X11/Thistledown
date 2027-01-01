@@ -78,7 +78,7 @@ public final class MainActivity extends Activity {
     private void link(Intent i) {
         if (i == null) return;
         int go = i.getIntExtra("go", 0);
-        if (go != 0) { Home.js("globalThis.Phone&&Phone.tapped(" + go + ")"); i.removeExtra("go"); }
+        if (go != 0) { Home.js("typeof Phone==='object'&&Phone.tapped(" + go + ")"); i.removeExtra("go"); }
         if ("thistledown".equals(i.getScheme())) { String u = i.getDataString(); new Thread(() -> { try { Core.open(getApplicationContext()); Core.link(u); } catch (Exception ignored) { } }).start(); }
     }
 
@@ -131,14 +131,14 @@ public final class MainActivity extends Activity {
 
     private void back() {
         if (Home.web == null) { finish(); return; }
-        Home.web.evaluateJavascript("globalThis.Phone?Phone.back():false", r -> { if (!"true".equals(r)) moveTaskToBack(true); });
+        Home.web.evaluateJavascript("typeof Phone==='object'&&Phone.back()", r -> { if (!"true".equals(r)) moveTaskToBack(true); });
     }
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { back(); }
 
     @Override protected void onStart() {
         super.onStart();
         if (Home.web == null) return;
-        Home.js("if(globalThis.Phone)Phone.front=true");
+        Home.js("if(typeof Phone==='object')Phone.front=true");
         Home.wake();
         Stay.look(this);
         if (lan == null) { lan = getApplicationContext().getSystemService(WifiManager.class).createMulticastLock("thistledown"); lan.setReferenceCounted(false); }
@@ -147,7 +147,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         super.onStop();
-        Home.js("if(globalThis.Phone)Phone.front=false");
+        Home.js("if(typeof Phone==='object')Phone.front=false");
         if (lan != null) lan.release();
     }
 
