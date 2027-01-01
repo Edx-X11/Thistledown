@@ -23,7 +23,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: pictures, path: shots, retention-days: 7 }
   others:
-    strategy: { fail-fast: false, matrix: { os: [windows-latest, macos-latest] } }
+    strategy: { fail-fast: false, matrix: { os: [windows-latest] } }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

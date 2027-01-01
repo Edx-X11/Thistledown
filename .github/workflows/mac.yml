@@ -1,0 +1,16 @@
+name: Mac check
+# Builds and tests on a real Mac. On its own, because GitHub can take hours to find a free one, and the downloads are made on Linux.
+on:
+  push: { branches: [main], paths: ['**.go', 'go.mod', VERSION, '.github/workflows/mac.yml'] }
+  pull_request: { paths: ['**.go', 'go.mod'] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: mac, cancel-in-progress: true }
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - run: go test ./... && go build ./cmd/thistledown
