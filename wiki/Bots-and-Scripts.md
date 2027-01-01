@@ -44,6 +44,7 @@ What it gives back is sent as you.
 | `m.reply(text)` `m.send(text)` `m.react("👍")` | Answer it |
 | `presence.set(:playing, "Marshintine", details: "Building the loch")` `presence.clear()` | Show what you're doing. Also `:listening` `:watching` `:building` `:streaming`, and `state:` and `since:` |
 | `store.get(key, or)` `store.set(key, value)` | Remember something |
+| `server.status("play.example.org", :minecraft)` | A game server: `.up .players .max .version .words .map .ping`. Also `:bedrock` and `:steam` |
 | `weather.now("Glasgow")` | The weather, from Open-Meteo |
 
 Scripts can't read files, see your keys or use the network. One that sends more than 8 messages in 10 seconds is held back.

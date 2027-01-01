@@ -1,0 +1,15 @@
+// @name         Game servers
+// @description  /players says who's playing on a server of yours. Put your own address in.
+
+bot.name("Servers")
+
+let address = "play.example.org"
+
+bot.command("players", "How many are playing") { |m|
+    let s = server.status(address, :minecraft)
+    if s.up {
+        m.reply("🎮 **{s.players} of {s.max}** playing on `{address}`")
+    } else {
+        m.reply("`{address}` isn't answering just now.")
+    }
+}

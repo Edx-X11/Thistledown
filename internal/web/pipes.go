@@ -64,6 +64,19 @@ func (p *page) hear(n note, lan *Lan, games *Games) {
 			default:
 			}
 		}()
+	case "server.ask":
+		go func() {
+			var q struct {
+				Kind    string `json:"kind"`
+				Address string `json:"address"`
+				Own     bool   `json:"own"`
+			}
+			if json.Unmarshal([]byte(n.Data), &q) != nil {
+				return
+			}
+			b, _ := json.Marshal(askServer(q.Kind, q.Address, q.Own))
+			p.tell(note{Op: "server", ID: n.ID, Data: string(b)})
+		}()
 	case "irc.open":
 		go p.dial(n)
 	case "irc.line":

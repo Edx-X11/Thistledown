@@ -17,6 +17,7 @@ Themed with <a href="https://github.com/Edx-X11/E_DX-Rose">E_DX Rose</a>, script
 - **Extras**, built in, that people add to other apps with mods: music controls, clean links, saved messages and reminders, word swaps, coloured code, zooming, and who joined a call read aloud.
 - **Rich presence.** What you're playing, hearing or making: by hand, from a script, or noticed by itself if you turn that on. Games that support Discord's rich presence work while Discord is closed. Spotify shows the song, a moving bar and a link. [How](wiki/Rich-Presence.md)
 - **Profile styles.** Design your own card in RBIScript and CSS. Others see it; it can't touch anything else. [How](wiki/Profile-Styles.md)
+- **Game servers.** Put yours on your profile, or a space's in its list, with who's playing right now. Minecraft, Bedrock and Steam games. [How](wiki/Game-Servers.md)
 - **Connections.** Your domain, GitHub, Steam, VRChat, Minecraft and more on your profile. Domains, GitHub and Bluesky can be proved.
 - **Threads**, so a side topic doesn't bury the channel.
 - **The Patch.** The same open rooms as people in Thistle and Thistle Mail.
@@ -85,7 +86,7 @@ flowchart LR
 
 ## The guide
 
-[Getting started](wiki/Getting-Started.md) · [Spaces](wiki/Spaces.md) · [Friends and calls](wiki/Friends-and-Calls.md) · [IRC](wiki/IRC.md) · [Rich presence](wiki/Rich-Presence.md) · [Bots and scripts](wiki/Bots-and-Scripts.md) · [Themes](wiki/Themes.md) · [Keeper](wiki/Keeper.md) · [Privacy and security](wiki/Privacy-and-Security.md) · [How it works](wiki/How-It-Works.md) · [When something goes wrong](wiki/Troubleshooting.md)
+[Getting started](wiki/Getting-Started.md) · [Spaces](wiki/Spaces.md) · [Friends and calls](wiki/Friends-and-Calls.md) · [IRC](wiki/IRC.md) · [Rich presence](wiki/Rich-Presence.md) · [Game servers](wiki/Game-Servers.md) · [Bots and scripts](wiki/Bots-and-Scripts.md) · [Themes](wiki/Themes.md) · [Keeper](wiki/Keeper.md) · [Privacy and security](wiki/Privacy-and-Security.md) · [How it works](wiki/How-It-Works.md) · [When something goes wrong](wiki/Troubleshooting.md)
 
 ## Licence
 

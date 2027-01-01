@@ -5,6 +5,7 @@
 - [Friends and calls](Friends-and-Calls)
 - [IRC](IRC)
 - [Rich presence](Rich-Presence)
+- [Game servers](Game-Servers)
 - [Keeper](Keeper)
 - [Profile styles](Profile-Styles)
 - [Themes](Themes)

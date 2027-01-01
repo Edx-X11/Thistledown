@@ -4,14 +4,14 @@
    charge of a computer somewhere. A conversation with a friend is the same thing with two people in it. */
 'use strict';
 const OWNER = 3, ADMIN = 2, MOD = 1, RANKS = ['Member', 'Moderator', 'Admin', 'Owner'];
-const LOOKS = ['msg', 'edit', 'del', 'react', 'pin'], RULES = ['space', 'chan', 'role', 'ban', 'emoji', 'key'], OLD_KEYS = 30 * 864e5;
+const LOOKS = ['msg', 'edit', 'del', 'react', 'pin'], RULES = ['space', 'chan', 'role', 'ban', 'emoji', 'key', 'srv'], OLD_KEYS = 30 * 864e5;
 const Reads = { m: {}, async load() { this.m = await Store.load('reads', {}); }, save: soon(() => Store.save('reads', Reads.m).catch(oops), 500), get: k => Reads.m[k] || 0, set(k, t) { if (t > (this.m[k] || 0)) { this.m[k] = t; this.save(); } } };
 
 class Space {
   constructor(d) { this.d = d; this.id = d.id; this.kind = d.kind; this.events = new Map(); this.days = new Map(); this.msgs = new Map(); this.byId = new Map(); this.edits = new Map(); this.dels = new Map(); this.reacts = new Map(); this.pins = new Map(); this.profiles = new Map(); this.rules = []; this.roots = new Set(); this.typists = new Map(); this.unread = new Map(); this.waiting = new Map(); this.state = this.blank();
     this.mesh = this.join(); this.call = new Call(this); }
   join() { return new Mesh(this.d.secret + ':' + (this.d.owner || ''), { presence: () => this.presence(), event: (k, x, who, id, via) => this.on(k, x, who, id, via), barred: p => this.state.bans.has(p) || Settings.blocked(p) }); }
-  blank() { return { name: this.d.name, icon: null, chans: new Map(), roles: new Map(), bans: new Set(), emoji: new Map(), about: '', rules: '' }; }
+  blank() { return { name: this.d.name, icon: null, chans: new Map(), roles: new Map(), bans: new Set(), emoji: new Map(), servers: new Map(), about: '', rules: '' }; }
   get dm() { return this.kind === 'dm'; }
   get name() { return this.dm ? this.nameOf(this.d.with) : this.state.name; }
   get icon() { return this.dm ? this.profile(this.d.with)?.av : this.state.icon; }
@@ -49,7 +49,7 @@ class Space {
     else if (e.k === 'react') { const name = oneLine(b.e, 40); if (!name) return; const o = this.reacts.get(b.of) || new Map(); this.reacts.set(b.of, o); const r = o.get(name) || { pic: null, who: new Map() }; o.set(name, r); r.pic ||= Files.goodPic(b.pic); const w = r.who.get(e.a); if (!w || w.t < e.t) r.who.set(e.a, { t: e.t, on: !!b.on }); }
   }
   picsIn(p) { const o = {}; if (p && typeof p === 'object') for (const [k, v] of Object.entries(p).slice(0, 12)) { const g = /^[\p{L}\p{N}_]{2,32}$/u.test(k) && Files.goodPic(v); if (g) o[k] = g; } return o; }
-  tidy(b) { return { name: oneLine(b.name, 32) || 'Someone', nick: oneLine(b.nick, 32), bio: manyLines(b.bio, 300), av: Files.goodPic(b.av), c1: colour(b.c1), c2: colour(b.c2), since: Number.isFinite(b.since) && b.since > 17e11 ? Math.min(b.since, Date.now()) : 0, say: oneLine(b.say, 80), link: /^https:\/\/[^\s]{3,120}$/.test(b.link || '') ? b.link : '', links: Connections.tidy(b.links), look: Cards.tidy(b.look) }; }
+  tidy(b) { return { name: oneLine(b.name, 32) || 'Someone', nick: oneLine(b.nick, 32), bio: manyLines(b.bio, 300), av: Files.goodPic(b.av), c1: colour(b.c1), c2: colour(b.c2), since: Number.isFinite(b.since) && b.since > 17e11 ? Math.min(b.since, Date.now()) : 0, say: oneLine(b.say, 80), link: /^https:\/\/[^\s]{3,120}$/.test(b.link || '') ? b.link : '', links: Connections.tidy(b.links), look: Cards.tidy(b.look), servers: Servers.list(b.servers) }; }
   /** Plays every rule-changing event in order and ignores the ones their author had no right to make. */
   judge() {
     const s = this.state = this.blank(); if (this.dm) return; const lv = p => p === this.d.owner ? OWNER : s.bans.has(p) ? -1 : s.roles.get(p) || 0;
@@ -59,6 +59,7 @@ class Space {
       else if (e.k === 'ban') { if (l >= MOD && PUB.test(b.who) && (s.bans.has(b.who) || lv(b.who) < l)) b.on ? (s.bans.add(b.who), s.roles.delete(b.who)) : s.bans.delete(b.who); }
       else if (l < ADMIN) continue;
       else if (e.k === 'key') this.keys.push(e);
+      else if (e.k === 'srv') { const v = Servers.tidy(b), i = String(b.i || ''); if (b.gone) s.servers.delete(i); else if (v && s.servers.size < 30) s.servers.set(v.i, { ...v, by: s.servers.get(v.i)?.a === v.a ? s.servers.get(v.i).by : e.a }); }
       else if (e.k === 'space') { if (b.name) s.name = oneLine(b.name, 50); if ('icon' in b) s.icon = Files.goodPic(b.icon); if ('about' in b) s.about = manyLines(b.about, 500); }
       else if (e.k === 'chan') { const o = s.chans.get(e.c) || { id: e.c, t: e.t, type: b.type === 'voice' ? 'voice' : 'text', topic: '', cat: '' }; if (b.name) o.name = oneLine(b.name, 40); if ('topic' in b) o.topic = oneLine(b.topic, 300); if ('cat' in b) o.cat = oneLine(b.cat, 40); if ('ro' in b) o.ro = !!b.ro; if ('gone' in b) o.gone = !!b.gone; if (Number.isFinite(b.pos)) o.pos = b.pos; if (o.name && s.chans.size < 200) s.chans.set(e.c, o); }
       else if (e.k === 'emoji') { const n = String(b.name || ''), p = Files.goodPic(b.pic); if (/^[\p{L}\p{N}_]{2,32}$/u.test(n)) p && s.emoji.size < 200 ? s.emoji.set(n, p) : s.emoji.delete(n); }
@@ -110,7 +111,7 @@ class Space {
   }
   /** Bot commands people here are offering right now. */
   commands() { return this.people().filter(p => p.on).flatMap(p => p.bots.flatMap(b => (Array.isArray(b?.cmds) ? b.cmds : []).slice(0, 30).map(c => ({ name: oneLine(c?.[0], 24).replace(/\s/g, ''), help: oneLine(c?.[1], 100), bot: oneLine(b.name, 32) })))).filter(c => c.name); }
-  presence() { return { name: Me.p.name, ...(Store.stay ? { keep: true } : {}), status: Me.p.status === 'gone' ? 'away' : Me.p.status, say: Me.p.say, ...(Activity.now && !this.d.noact ? { act: Activity.now } : {}), ...(this.call.at ? { voice: this.call.state() } : {}), ...(this.dm ? {} : { bots: globalThis.Scripts?.offers(this) || [] }) }; }
+  presence() { return { name: Me.p.name, ...(Store.stay ? { keep: true } : {}), status: Me.p.status === 'gone' ? 'away' : Me.p.status, say: Me.p.say, ...(Activity.now && !this.d.noact ? { act: Activity.now } : {}), ...Servers.share(this), ...(this.call.at ? { voice: this.call.state() } : {}), ...(this.dm ? {} : { bots: globalThis.Scripts?.offers(this) || [] }) }; }
 
   // ---- doing things
   async send(c, { text = '', files = [], re = null, me = false, pics = {}, bot = null }) { text = manyLines(text, 4000).trim(); if (!text && !files.length) return; if (!bot && !this.can('post', c)) throw new Error('Only moderators can post here.'); return this.write('msg', c, { text, ...(files.length ? { files } : {}), ...(re ? { re } : {}), ...(me ? { me } : {}), ...(Object.keys(pics).length ? { pics } : {}), ...(bot ? { bot } : {}) }); }
@@ -120,7 +121,7 @@ class Space {
   pin(m, on) { return this.write('pin', m.c, { of: m.id, on }); }
   typing(c) { if (Date.now() - (this.typed || 0) < 4000) return; this.typed = Date.now(); this.mesh.say('type', { c }); }
   /** Your profile as this space should see it. Written only when something changed. */
-  async introduce() { const p = { name: Me.p.name, nick: this.d.nick || '', bio: Me.p.bio, av: Me.p.av || null, c1: Me.p.c1, c2: Me.p.c2, link: Me.p.link || '', links: Me.p.links || [], look: Me.p.look || null, since: Me.since }, j = JSON.stringify(p), last = [...this.events.values()].filter(e => e.k === 'profile' && e.a === Me.pub).sort((a, b) => b.t - a.t)[0]; if (last?.b !== j) await this.write('profile', '', p); }
+  async introduce() { const p = { name: Me.p.name, nick: this.d.nick || '', bio: Me.p.bio, av: Me.p.av || null, c1: Me.p.c1, c2: Me.p.c2, link: Me.p.link || '', links: Me.p.links || [], look: Me.p.look || null, servers: Me.p.servers || [], since: Me.since }, j = JSON.stringify(p), last = [...this.events.values()].filter(e => e.k === 'profile' && e.a === Me.pub).sort((a, b) => b.t - a.t)[0]; if (last?.b !== j) await this.write('profile', '', p); }
 
   // ---- with the others
   on(k, x, who, id, via) {

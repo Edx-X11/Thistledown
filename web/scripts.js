@@ -18,6 +18,7 @@ const Scripts = (() => {
     const pres = k => a => { const n = { k: word(arg(a, 0)), n: sArg(a, 1), d: a.named.get('details') == null ? '' : str(a.named.get('details')), s: a.named.get('state') == null ? '' : str(a.named.get('state')), t0: a.named.get('since') == null ? Date.now() : Number(a.named.get('since')) * 1000 }, by = { playing: 'play', listening: 'listen', watching: 'watch', building: 'build', streaming: 'stream' }; if (!by[n.k]) throw fail('ValueError', `There's no activity called :${n.k}.`, 'Use :playing, :listening, :watching, :building or :streaming.'); n.k = by[n.k]; Activity.auto.script = { ...n, by: s.id }; Activity.changed(); return null; };
     I.addModule('presence', { set: pres(), clear: () => { if (Activity.auto.script?.by === s.id) { Activity.auto.script = null; Activity.changed(); } return null; } }, true);
     I.addModule('store', { get: async a => { const v = (await Store.load('script.' + s.id, {}))[sArg(a, 0)]; return v == null ? a.pos[1] ?? null : fromJson(v); }, set: async a => { const v = toJson(arg(a, 1)); if (v.length > 1e5) throw fail('StateError', 'One saved value can be up to 100 kB.'); const o = await Store.load('script.' + s.id, {}); o[sArg(a, 0)] = v; await Store.save('script.' + s.id, o); return a.pos[1]; } }, true);
+    I.addModule('server', { status: async a => { const k = a.pos[1] == null ? 'minecraft' : word(a.pos[1]), r = await Servers.ask({ k, a: sArg(a, 0) }, true).catch(e => ({ up: false, error: e.message })); return fromJson(JSON.stringify({ up: !!r.up, players: r.players || 0, max: r.max || 0, version: r.version || '', words: r.words || '', map: r.map || '', ping: r.ping || 0 })); } }, true);
     I.addModule('weather', { now: async a => { const p = await WeatherBot.find(sArg(a, 0)).catch(() => null); if (!p) throw fail('ValueError', `There's no report for "${sArg(a, 0)}".`); return (await WeatherBot.lines([p]))[0]; } }, true);
     running.push(r); return Promise.resolve(I.run(s.code)).catch(e => I.report(e)).then(() => tellAll('bots'));
   }
@@ -31,7 +32,7 @@ const Scripts = (() => {
   }
   return {
     async load() { all = await Store.load('scripts', []); const code = await (await fetch('starters/commands.rbis')).text(); await begin({ id: 'builtin', code, on: true, builtin: true }); for (const s of all) if (s.on) await begin(s); }, save: () => Store.save('scripts', all), get all() { return all; }, set all(v) { all = v; }, about, logs, restart, end,
-    START: ['dice', 'weather', 'welcome', 'poll', 'quotes', 'away'], check: code => { try { R.parse(code); return null; } catch (e) { return e; } },
+    START: ['dice', 'weather', 'welcome', 'poll', 'quotes', 'away', 'servers'], check: code => { try { R.parse(code); return null; } catch (e) { return e; } },
     offers: s => running.filter(r => r.bot && r.cmds.size && (r.s.spaces || []).includes(s.id)).map(r => ({ name: r.bot.name, cmds: [...r.cmds].map(([n, c]) => [n, c.help]) })), get commands() { return own; },
     /** Runs one of your own commands. What it gives back is sent as you. */
     async run(name, args) { const k = own.findLast(x => x.name === name); if (!k) return false; const v = await k.r.I.fire(k.f, args); if (v != null && typeof v === 'string' && v && UI.at?.src) await UI.at.src.send(UI.at.c, { text: v }); return true; },
