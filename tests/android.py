@@ -29,7 +29,7 @@ def ok(name, f):
     try: r = f(); good = r is None or bool(r)
     except Exception as e: good, r = False, repr(e)[:400]
     print('ok  ' if good else 'BAD ', name, '' if good else r, flush=True)
-    if not good: bad.append(name); shot('bad-' + re.sub(r'\W+', '-', name)[:50])
+    if not good: bad.append(name); stuck(); shot('bad-' + re.sub(r'\W+', '-', name)[:50])
 class Page:
     """The page inside the app. Connects again by itself when the app was restarted."""
     w = None; n = 0
