@@ -29,7 +29,8 @@ class Page:
     w = None; n = 0
     def door(s):
         if s.w: return
-        m = re.findall(r'@(webview_devtools_remote_\d+)', sh('cat', '/proc/net/unix')); adb('forward', 'tcp:9333', 'localabstract:' + m[-1]); l = json.load(urllib.request.urlopen('http://127.0.0.1:9333/json', timeout=10)); s.w = websocket.create_connection([x for x in l if x['type'] == 'page'][0]['webSocketDebuggerUrl'], timeout=60, suppress_origin=True)
+        pid = sh('pidof', ID).split()[0]; adb('forward', 'tcp:9333', 'localabstract:webview_devtools_remote_' + pid); # Android goes on listing the one of a copy that's gone
+        l = json.load(urllib.request.urlopen('http://127.0.0.1:9333/json', timeout=10)); s.w = websocket.create_connection([x for x in l if x['type'] == 'page'][0]['webSocketDebuggerUrl'], timeout=60, suppress_origin=True)
     def js(s, code):
         for again in (1, 0):
             try:
