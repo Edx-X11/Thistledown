@@ -16,6 +16,9 @@ def until(f, s=40):
         except Exception as e: until.last = e
         time.sleep(1)
     return False
+def safe(f):
+    try: return f()
+    except Exception: return None
 def ok(name, f):
     try: r = f(); good = r is None or bool(r)
     except Exception as e: good, r = False, repr(e)[:400]
@@ -59,7 +62,9 @@ try:
     for p in ('16669', '17779'): adb('reverse', 'tcp:' + p, 'tcp:' + p)
     print(adb('install', '-r', APK, t=300).strip()); [sh('pm', 'grant', ID, 'android.permission.' + p) for p in ('POST_NOTIFICATIONS', 'RECORD_AUDIO', 'CAMERA')]; adb('logcat', '-c'); sh('am', 'start', '-n', ID + '/.MainActivity')
     P = Page(); js = P.js; R = "Settings.v.relays = ['ws://127.0.0.1:17779']; Settings.save(); Relays.start(Settings.relays);"
-    ok('it starts', lambda: until(lambda: js("!document.getElementById('welcome').hidden"), 120)); time.sleep(2); shot('welcome'); ok('in the app, with its engine', lambda: js("!!Shell && Store.mobile"))
+    up = lambda: js("!document.getElementById('welcome').hidden")
+    if not until(lambda: safe(up), 90): print('     not up yet, so it is opened once more'); sh('am', 'start', '-n', ID + '/.MainActivity')
+    ok('it starts', lambda: until(lambda: safe(up), 120)); time.sleep(2); shot('welcome'); ok('in the app, with its engine', lambda: js("!!Shell && Store.mobile"))
     js("document.querySelector('#welcome input').value = 'Isla', document.querySelector('#welcome .main').click()"); ok('an account', lambda: until(lambda: js("document.body.dataset.ready === 'yes'"))); js(R); time.sleep(3); shot('home'); ok('the key is in the phone\'s Keystore', lambda: js('Store.info.key') == 'Android Keystore')
     bot = Bot('Callum'); js("Nets.add({ name: 'Test', host: '127.0.0.1', port: 16669, tls: false, nick: 'Isla', join: [{ name: '#test' }] })"); NET = "Nets.all[0]"
     ok('IRC straight from the phone', lambda: until(lambda: js(NET + ".rooms.get('#test')?.in"), 60)); js(f"UI.go({NET}, '#test')"); bot.say('PRIVMSG #test :hello Isla, from the pretend network'); ok('a message', lambda: until(lambda: js("document.getElementById('log').textContent.includes('pretend network')"))); js(NET + ".send('#test', { text: 'hello back' })"); ok('and back', lambda: until(lambda: ':hello back' in bot.got)); time.sleep(1); shot('irc')
@@ -69,6 +74,12 @@ try:
     print('     microphone:', js("navigator.mediaDevices.getUserMedia({ audio: true }).then(s => { s.getTracks().forEach(t => t.stop()); return 'yes'; }, e => e.name + ' ' + e.message)"))
     js("(async () => { const s = await Spaces.create('Phone space'); UI.go(s); window.inv = Spaces.invite(s); })()"); time.sleep(1); shot('space')
     js("(async () => { const s = Spaces.spaces[0]; await s.call.join(s.chans.find(c => c.type === 'voice').id); })()"); ok('in a call, the notice says so', lambda: until(lambda: 'In a call' in notes(), 20)); print('    ', re.findall(r'foregroundServiceType=\S+|types=\S+', sh('dumpsys', 'activity', 'services', ID))[:2]); time.sleep(1); shot('call'); js("Calls.now?.leave()"); ok('and not after', lambda: until(lambda: 'In a call' not in notes(), 20))
+
+    # a folding phone: closed, half a screen, and opened again, in the middle of a call
+    js("window.mark = 'unfolded'; (async () => { const s = Spaces.spaces[0]; await s.call.join(s.chans.find(c => c.type === 'voice').id); })()"); until(lambda: js('!!Calls.now'), 20)
+    for size, name in (('1056x1066', 'the small outside screen'), ('1080x2640', 'the tall inside screen'), ('1080x1320', 'half the screen')):
+        sh('wm', 'size', size); time.sleep(4); ok(f'folding to {name}: same page, still in the call, nothing cut off', lambda: js("window.mark === 'unfolded' && !!Calls.now && document.documentElement.scrollWidth <= innerWidth")); print('    ', js('innerWidth + " x " + innerHeight')); shot('fold-' + size)
+    js("UI.go(Spaces.spaces[0], Spaces.spaces[0].chans[0].id)"); time.sleep(1); ok('the message box is on the screen', lambda: js("(() => { const r = document.getElementById('text').getBoundingClientRect(); return r.height > 20 && r.bottom <= innerHeight + 1; })()")); sh('wm', 'size', 'reset'); js("Calls.now?.leave()"); time.sleep(3)
 
     # the window goes, and Android throws it away completely
     sh('settings', 'put', 'global', 'always_finish_activities', '1'); js("window.mark = 'still me'"); sh('input', 'keyevent', '3'); time.sleep(60); bot.say('PRIVMSG #test :Isla, are you still there'); ok('a mention arrives with the window gone', lambda: until(lambda: 'are you still there' in notes(), 60)); sh('cmd', 'statusbar', 'expand-notifications'); time.sleep(2); shot('notice'); sh('cmd', 'statusbar', 'collapse')

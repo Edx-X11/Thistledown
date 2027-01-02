@@ -25,6 +25,19 @@ const Phone = {
       s.stay && !s.battery && [h('p', { class: 'quiet' }, 'Android may still cut the connection to save battery when the phone lies still.'), h('div', { class: 'acts left' }, h('button', { type: 'button', onclick: () => { Shell.send({ op: 'battery' }); setTimeout(() => show('notes'), 6000); } }, 'Let it run without limits'))]];
   },
 };
+/** Is there a newer version? The program and the Android app come from GitHub, not a store, so nothing else would say. */
+const Fresh = {
+  PAGE: 'https://github.com/Edx-X11/Thistledown/releases/latest', API: 'https://api.github.com/repos/Edx-X11/Thistledown/releases/latest',
+  /** Somebody reading the web version on an Android phone. */
+  get droid() { return !Store.core && /Android/.test(navigator.userAgent); },
+  newer(a, b) { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; },
+  async look(asked) {
+    const now = Store.info.version; if (!Store.core || !/^\d+\.\d+\.\d+$/.test(now)) return null; const r = await fetch(this.API, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) }).catch(() => null); if (!r?.ok) { if (asked) throw new Error('GitHub didn\'t answer. Try again later.'); return null; }
+    const j = await r.json(), v = /^v(\d+\.\d+\.\d+)$/.exec(j.tag_name || '')?.[1]; if (!v || !this.newer(v, now)) return null; const name = `Thistledown-${v}-android.apk`, apk = Store.mobile && (Array.isArray(j.assets) ? j.assets : []).some(a => a?.name === name); if (Store.mobile && !apk) return null; if (this.told === v && !asked) return v; this.told = v;
+    toast(`Thistledown ${v} is out. You have ${now}.`, apk ? 'Download' : 'Look', 60000).then(y => { if (y) link(apk ? `https://github.com/Edx-X11/Thistledown/releases/download/v${v}/${name}` : this.PAGE).click(); }); return v;
+  },
+  start() { const go = async () => { if (Settings.v.fresh && Date.now() - (await Store.load('fresh', 0)) > 20 * 36e5) { await Store.save('fresh', Date.now()); await this.look(); } }; setTimeout(() => go().catch(() => {}), 20000); setInterval(() => go().catch(() => {}), 36e5); },
+};
 /** Saves a file where the person keeps files: the browser's way, or the phone's Downloads. */
 async function saveFile(blob, name) {
   if (!Shell) { const u = URL.createObjectURL(blob), a = h('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return; }

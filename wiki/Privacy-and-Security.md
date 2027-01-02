@@ -7,7 +7,7 @@ Nobody outside the project has reviewed this yet. If someone could be hurt by a 
 - **Between devices:** everything goes over WebRTC, which is always encrypted (DTLS and SRTP). Each side signs its half of the introduction, so nobody can step in between.
 - **Through a relay:** the text is sealed with AES-256-GCM first, with a key from the space or from you and your friend.
 - **Who said it:** every message is signed (ECDSA P-256) and every app checks.
-- **On your disk:** with the program, everything is under AES-256-GCM and the key is in your system's keyring, or in a file beside it where there isn't one. The web version keeps things in the browser without that.
+- **On your disk:** with the program, everything is under AES-256-GCM and the key is in your system's keyring, or in a file beside it where there isn't one. On Android it's in the phone's Keystore. The web version keeps things in the browser without that.
 
 ## Who can see what
 
@@ -22,6 +22,7 @@ Nobody outside the project has reviewed this yet. If someone could be hurt by a 
 | Your local network | That Thistledown is running, and sealed data |
 | GitHub, Bluesky, Cloudflare's DNS | Only if you press **Check** on someone's connections: your IP address and the name you looked up |
 | Spotify's picture server | Only if you show your music: a request for the cover, from the device that's playing it |
+| GitHub | Your IP address, once a day, when the program or the Android app asks for the newest version. Turn it off under **Settings, About** |
 | RBIndustries | Nothing. There's no server, account or counting |
 
 ## What it can't do

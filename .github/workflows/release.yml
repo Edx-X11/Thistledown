@@ -27,7 +27,9 @@ jobs:
         with: { name: android, path: phone }
       - run: |
           tools/build.sh
-          if [ -n "$KEY" ]; then cp phone/*.apk dist/; else # signed with a throwaway key, it could never be updated: Android wants the same key every time
+          if [ -n "$KEY" ]; then
+            who=$("$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs phone/*.apk); echo "$who"; echo "$who" | grep -q 'CN=Thistledown' || { echo "::error::The Android app isn't signed with Thistledown's own key"; exit 1; }
+            cp phone/*.apk dist/; else # signed with a throwaway key, it could never be updated: Android wants the same key every time
             echo "::warning title=No Android app in this release::There's no signing key yet. Run sh android/key.sh once, then release again with a new version."; fi
           cd dist; sha256sum * > SHA256SUMS
           gh release create "v$V" --target "$GITHUB_SHA" --title "Thistledown $V" --notes-file "../docs/news/$V.md" *

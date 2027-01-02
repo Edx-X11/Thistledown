@@ -1,6 +1,7 @@
 **[Thistledown](Home)**
 
 - [Getting started](Getting-Started)
+- [Android](Android)
 - [Spaces](Spaces)
 - [Friends and calls](Friends-and-Calls)
 - [IRC](IRC)

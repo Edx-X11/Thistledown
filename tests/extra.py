@@ -110,6 +110,12 @@ try:
         ok('a keeper joins by itself', lambda: until(lambda: A.evaluate("Spaces.spaces[0].people().some(p => p.keep && p.on && p.direct)"), 40)); ok('and is shown as one', lambda: expect(A.locator('#people .person', has_text='Keeper').locator('.badge')).to_have_text('Keeper')); B.evaluate('Store.flush()'); B.context.close(); C.context.close(); E.context.close(); D.context.close()
         A.evaluate("async () => { const s = Spaces.spaces[0], f = new File([new Uint8Array(400000).fill(7)], 'left behind.bin'); await s.send(s.chans[0].id, { text: 'for whoever comes later', files: [await Files.add(f)] }); }"); ok('it keeps the file too', lambda: until(lambda: 'Kept left behind.bin' in open(tmp + '/keeper.log').read(), 40) or open(tmp + '/keeper.log').read() and False); A.evaluate('Store.flush()'); A.context.close(); B = person('Callum', False); ok('someone who was never online with the sender gets it all', lambda: until(lambda: B.evaluate("async () => { const m = Spaces.spaces[0].list(Spaces.spaces[0].chans[0].id).find(m => m.text === 'for whoever comes later'); if (!m) return false; await Files.get(Spaces.spaces[0], m.files[0]); return Files.have(m.files[0].root); }"), 45))
         k.terminate(); ok('it stops when asked', lambda: until(lambda: k.poll() is not None, 10))
+        # a newer version
+        F = person('Freya'); F.evaluate("Store.info.version = '0.9.9'")
+        def git(tag): F.unroute('https://api.github.com/**'); F.route('https://api.github.com/**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'tag_name': tag, 'assets': None}), headers={'Access-Control-Allow-Origin': '*'}))
+        git('v0.10.0'); ok('a newer version is noticed', lambda: F.evaluate('Fresh.look()') == '0.10.0' and expect(F.locator('.toast', has_text='0.10.0 is out')).to_be_visible() is None)
+        for tag in ('v0.9.9', 'v0.9.8', 'v99', '<b>', None, 'v9.9.9-rc1'): git(tag); ok(f'but not {tag}', lambda: F.evaluate('Fresh.look(true)') is None)
+        F.evaluate("void Panels.settings('about')"); ok('and it can be asked for', lambda: expect(F.get_by_role('button', name='Look for a new version')).to_be_visible())
         ok('no errors', lambda: not errs or '\n'.join(errs[:6]) and False); [print('    ', e) for e in errs[:8]]; b.close()
 finally:
     for p in procs: p.kill()
