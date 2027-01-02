@@ -112,7 +112,7 @@ class Mesh {
   }
   async direct(id, m) {
     const p = this.peers.get(id); if (!p) return;
-    if (m.k === 'sdp') { const clash = m.sdp.type === 'offer' && (p.making || p.pc.signalingState !== 'stable'); p.skip = !p.polite && clash; if (p.skip) return; await p.pc.setRemoteDescription(m.sdp); if (m.sdp.type === 'offer') { await p.pc.setLocalDescription(); this.tell(id, { k: 'sdp', sdp: p.pc.localDescription }); } }
+    if (m.k === 'sdp') { const clash = m.sdp.type === 'offer' && (p.making || p.pc.signalingState !== 'stable'); p.skip = !p.polite && clash; if (p.skip) return; await p.pc.setRemoteDescription(Mesh.agree(p.pc, m.sdp)); if (m.sdp.type === 'offer') { await p.pc.setLocalDescription(); this.tell(id, { k: 'sdp', sdp: p.pc.localDescription }); } }
     else if (m.k === 'ice') { try { await p.pc.addIceCandidate(m.c); } catch (e) { if (!p.skip) throw e; } }
     else if (m.k === 'pulse') { p.pulse = Date.now(); if (p.ill && p.pc.connectionState === 'connected') this.well(p); }
     else this.hooks.event('direct', m, this.people.get(id) || { pub: p.pub, state: {} }, id);
@@ -124,6 +124,12 @@ class Mesh {
   /** Everybody here, once each, with their liveliest device. */
   here() { const o = new Map(); for (const [id, w] of this.people) { const e = o.get(w.pub); if (!e || w.state.voice || (!e.state.voice && w.at > e.at)) o.set(w.pub, { ...w, id, direct: !!this.peers.get(id)?.up }); } return o; }
 }
+/** Browsers number the extras of a stream (how loud it is, when it was sent...) each in their own way, and Chrome refuses an
+    offer that gives a number a new meaning, as Firefox's can. An extra whose number is taken is left out: calls work without. */
+Mesh.agree = (pc, d) => {
+  if (d?.type !== 'offer' || typeof d.sdp !== 'string') return d; const ours = new Map(), rule = /^a=extmap:(\d+)(?:\/\w+)? (\S+)/; for (const x of [pc.currentLocalDescription, pc.currentRemoteDescription, pc.pendingLocalDescription]) for (const l of x?.sdp.split('\r\n') || []) { const m = rule.exec(l); if (m) ours.set(m[1], (ours.get(m[1]) || new Set()).add(m[2])); }
+  return { type: 'offer', sdp: d.sdp.split('\r\n').filter(l => { const m = rule.exec(l), o = m && ours.get(m[1]); return !o || (o.size === 1 && o.has(m[2])); }).join('\r\n') };
+};
 /** Can devices on other networks reach this one? Asks two address servers what they see. A network that answers with a
     different door each time ("strict") only connects to people whose own network is easy to reach. */
 Mesh.test = async (ice = Settings.ice()) => {

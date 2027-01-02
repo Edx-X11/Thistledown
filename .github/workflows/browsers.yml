@@ -1,10 +1,12 @@
 # Firefox and Safari's engine, each against Chrome and against itself. Started by hand, as it takes a while.
 name: Browsers
-on: { workflow_dispatch: }
+on:
+  workflow_dispatch:
+    inputs: { mac: { description: 'Safari on a Mac too', type: boolean, default: false } }
 permissions: { contents: read }
 jobs:
   pair:
-    strategy: { fail-fast: false, matrix: { include: [ { os: ubuntu-24.04, a: firefox, b: chromium }, { os: ubuntu-24.04, a: chromium, b: firefox }, { os: ubuntu-24.04, a: firefox, b: firefox }, { os: ubuntu-24.04, a: webkit, b: chromium }, { os: macos-15, a: webkit, b: chromium } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { os: ubuntu-24.04, a: firefox, b: chromium }, { os: ubuntu-24.04, a: chromium, b: firefox }, { os: ubuntu-24.04, a: firefox, b: firefox }, { os: ubuntu-24.04, a: webkit, b: chromium } ] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -16,3 +18,16 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'pictures-${{ matrix.os }}-${{ matrix.a }}-${{ matrix.b }}', path: shots, retention-days: 7 }
+  mac:
+    if: inputs.mac
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - run: pip3 install --break-system-packages playwright && python3 -m playwright install --with-deps webkit chromium
+      - run: python3 tests/browsers.py webkit chromium shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'pictures-mac-webkit-chromium', path: shots, retention-days: 7 }
