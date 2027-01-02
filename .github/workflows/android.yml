@@ -30,7 +30,7 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 70
-    strategy: { fail-fast: false, matrix: { api: [34, 36] } }
+    strategy: { fail-fast: false, matrix: { api: [36], gpu: [swiftshader_indirect, swangle_indirect, swiftshader], vk: ['-Vulkan', 'GLDirectMem'], n: [1, 2] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -43,7 +43,7 @@ jobs:
           export ANDROID_AVD_HOME="$HOME/.config/.android/avd" PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
           yes | sdkmanager --licenses >/dev/null 2>&1 || true; sdkmanager "$I" emulator platform-tools >/dev/null; echo no | avdmanager create avd -n try -k "$I" -d pixel_5 --force
           for try in 1 2; do
-            emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -feature -Vulkan -memory 4096 -cores 3 >/tmp/emu.log 2>&1 & emu=$!
+            emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu ${{ matrix.gpu }} -feature ${{ matrix.vk }} -memory 4096 -cores 3 >/tmp/emu.log 2>&1 & emu=$!
             timeout 400 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { cat /tmp/emu.log; exit 1; }; sleep 20
             code=0; timeout 1500 python3 -u tests/android.py t/app-debug.apk || code=$?; [ $code = 0 ] && exit 0
             echo '--- the emulator:'; tail -40 /tmp/emu.log; free -m; [ $code = 75 ] || exit 1 # 75: the emulator itself froze, which says nothing about the app
@@ -51,4 +51,4 @@ jobs:
           done; exit 1
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: 'pictures-android-${{ matrix.api }}', path: shots, retention-days: 7 }
+        with: { name: 'pictures-android-${{ matrix.gpu }}-${{ matrix.vk }}-${{ matrix.n }}', path: shots, retention-days: 7 }

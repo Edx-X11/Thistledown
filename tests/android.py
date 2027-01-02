@@ -19,6 +19,12 @@ def until(f, s=40):
 def safe(f):
     try: return f()
     except Exception: return None
+def stuck():
+    """Where the app's main thread is, when it doesn't answer. A native call into the graphics driver is the emulator's own trouble."""
+    try:
+        adb('root', t=20); time.sleep(3); pid = adb('shell', 'pidof', ID, t=30).split()
+        for p in pid[:1]: t = adb('shell', 'debuggerd', '-b', p, t=60); print('     the main thread:', *[l.strip()[:170] for l in t.split('----- end')[0].splitlines() if l.strip()][:34], sep='\n       ', flush=True); print('     others in graphics:', *[l.strip()[:150] for l in t.splitlines() if 'goldfish' in l or 'gralloc' in l or 'ranchu' in l or 'emulation' in l][:12], sep='\n       ', flush=True)
+    except Exception as e: print('     no stack:', repr(e)[:200], flush=True)
 def ok(name, f):
     try: r = f(); good = r is None or bool(r)
     except Exception as e: good, r = False, repr(e)[:400]
