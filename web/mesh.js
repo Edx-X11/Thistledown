@@ -78,17 +78,19 @@ class Mesh {
   }
   gathered(pc) { return pc.iceGatheringState === 'complete' ? 0 : new Promise(r => { const t = setTimeout(r, 2500); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }); }); }
   /** In a call, each side says it's there every second. The browser alone takes seven seconds to notice a dead line. */
-  beat1(id) { const p = this.peers.get(id); if (!p?.up) return; this.tell(id, { k: 'pulse' }); if (p.pulse && !p.ill && Date.now() - p.pulse > 3200) this.sick(id, p, true); }
+  beat1(id) { const p = this.peers.get(id); if (!p?.up) return; this.tell(id, { k: 'pulse' }); if (p.pulse && !p.ill && !p.asking && Date.now() - p.pulse > 2400) { p.asking = true; this.flows(p).then(y => { p.asking = false; if (!y && Date.now() - p.pulse > 2400) this.sick(id, p, true); }); } }
+  /** Is anything at all still coming in? A busy or sleeping window can be late with its pulse. */
+  async flows(p) { const n = async () => { let x = 0; (await p.pc.getStats()).forEach(r => { if (r.type === 'candidate-pair') x += r.bytesReceived || 0; }); return x; }; try { const a = await n(); await wait(900); return await n() > a; } catch { return false; } }
   /** A connection that has gone quiet: look for a new way through, such as from Wi-Fi to mobile data, without hanging up.
       The old way may be gone, so this is agreed over the relays. */
   sick(id, p, sure) {
-    if (p.ill || !p.up) return; p.ill = Date.now(); this.hooks.event('people'); const go = () => { if (this.peers.get(id) !== p || !p.ill) return; if (Date.now() - p.ill > 25000) return this.drop(id, p); this.mend(id, p).catch(e => console.warn('mend', e)); p.cure = setTimeout(go, 6000); }; p.cure = setTimeout(go, sure ? 0 : 1200);
+    if (p.ill || !p.up) return; p.ill = Date.now(); this.hooks.event('people'); const go = () => { if (this.peers.get(id) !== p || !p.ill) return; const w = this.people.get(id), lost = Date.now() - p.ill; if (lost > 17000 && w && Date.now() - w.at > 15000) { this.drop(id, p); return this.lapse(id); } if (lost > 25000) return this.drop(id, p); this.mend(id, p).catch(e => console.warn('mend', e)); p.cure = setTimeout(go, 6000); }; p.cure = setTimeout(go, sure ? 0 : 1200);
   }
   well(p) { if (!p.ill) return; p.ill = 0; clearTimeout(p.cure); this.hooks.event('people'); }
-  async mend(id, p) { if (this.id > id) return this.say('sig', { mend: 'please' }, id, 'line'); if (Date.now() - (p.mendAt || 0) < 4500) return; p.mendAt = Date.now(); const n = p.mendN = b64(rnd(6)), o = await p.pc.createOffer({ iceRestart: true }), new_ = this.fresh(p.pc); await p.pc.setLocalDescription(o); await new_; if (p.mendN === n) await this.say('sig', { mend: n, sdp: p.pc.localDescription }, id, 'line'); }
+  async mend(id, p) { if (this.id > id) return this.say('sig', { mend: 'please' }, id, 'line'); if (Date.now() - (p.mendAt || 0) < 4500) return; p.mendAt = Date.now(); return this.turn(p, async () => { const n = p.offered = b64(rnd(6)), o = await p.pc.createOffer({ iceRestart: true }), new_ = this.fresh(p.pc); await p.pc.setLocalDescription(o); this.unanswered(p, n, 9000); await new_; await this.say('sig', { mend: n, sdp: p.pc.localDescription }, id, 'line'); }); }
   async mended(id, pub, d) {
     const p = this.peers.get(id); if (!p?.up || p.pub !== pub) return; if (d.mend === 'please') { if (this.id < id) { this.sick(id, p); await this.mend(id, p); } return; }
-    if (d.sdp?.type === 'offer' && this.id > id) { await p.pc.setRemoteDescription(d.sdp); const new_ = this.fresh(p.pc); await p.pc.setLocalDescription(); await new_; await this.say('sig', { mend: d.mend, sdp: p.pc.localDescription }, id, 'line'); } else if (d.sdp?.type === 'answer' && this.id < id && d.mend === p.mendN && p.pc.signalingState === 'have-local-offer') await p.pc.setRemoteDescription(d.sdp);
+    if (d.sdp?.type === 'offer' && this.id > id) await this.turn(p, async () => { await p.pc.setRemoteDescription(Mesh.agree(p.pc, d.sdp)); const new_ = this.fresh(p.pc); await p.pc.setLocalDescription(); await new_; await this.say('sig', { mend: d.mend, sdp: p.pc.localDescription }, id, 'line'); }); else if (d.sdp?.type === 'answer' && this.id < id) await this.turn(p, async () => { if (d.mend === p.offered && p.pc.signalingState === 'have-local-offer') await p.pc.setRemoteDescription(d.sdp); });
   }
   /** Waits for new routes. Asked before they're looked for: the browser still says it's done with the old ones. */
   fresh(pc, most = 1500) { return new Promise(r => { const t = setTimeout(r, most); pc.addEventListener('icecandidate', function f(e) { if (e.candidate) return; clearTimeout(t); pc.removeEventListener('icecandidate', f); r(); }); }); }
@@ -97,6 +99,10 @@ class Mesh {
     if (d.sdp?.type === 'offer') { if (this.id < id) return; const old = this.peers.get(id); if (old?.up) return; if (old?.offer === d.sdp.sdp) { if (old.pc.signalingState === 'stable' && old.pc.localDescription) await this.say('sig', { sdp: old.pc.localDescription }, id); return; } if (old) this.drop(id, old); if (this.peers.size >= MAX_PEERS) return; const p = this.make(id, pub); p.offer = d.sdp.sdp; await p.pc.setRemoteDescription(d.sdp); await p.pc.setLocalDescription(); await this.gathered(p.pc); await this.say('sig', { sdp: p.pc.localDescription }, id); }
     else if (d.sdp?.type === 'answer') { const p = this.peers.get(id); if (p && p.pub === pub && p.pc.signalingState === 'have-local-offer' && !p.up) await p.pc.setRemoteDescription(d.sdp); }
   }
+  /** One step at a time. If two overlapped, an answer could be replaced before it was sent, and one side would wait for ever. */
+  turn(p, f) { const r = (p.steps || Promise.resolve()).then(f); p.steps = r.catch(() => {}); return r; }
+  /** An offer nobody answered is taken back. The browser then asks for a new one, if it still needs it. */
+  unanswered(p, n, ms) { setTimeout(() => this.turn(p, async () => { if (p.up && p.offered === n && p.pc.signalingState === 'have-local-offer') await p.pc.setLocalDescription({ type: 'rollback' }); }).catch(() => {}), ms); }
   make(id, pub) {
     const pc = new RTCPeerConnection({ iceServers: Settings.ice(), iceTransportPolicy: Settings.v.hide && Settings.v.turn?.urls ? 'relay' : 'all' }), p = { id, pub, pc, up: false, polite: this.id > id, streams: {} }; this.peers.set(id, p);
     p.ctl = pc.createDataChannel('ctl', { negotiated: true, id: 0 }); p.bin = pc.createDataChannel('bin', { negotiated: true, id: 1 }); p.bin.binaryType = 'arraybuffer'; p.bin.bufferedAmountLowThreshold = 1 << 20; p.ctl.bufferedAmountLowThreshold = 65536;
@@ -105,19 +111,21 @@ class Mesh {
     p.bin.onmessage = e => { if (e.data instanceof ArrayBuffer) this.hooks.event('bytes', e.data, null, id); };
     p.ctl.onclose = () => this.drop(id, p); pc.onconnectionstatechange = () => { const s = pc.connectionState; if (s === 'closed' || (s === 'failed' && !p.ill)) this.drop(id, p); else if (s === 'connected') this.well(p); else if (s === 'disconnected') this.sick(id, p); };
     // once connected, adding a microphone or camera is agreed over the connection itself ("perfect negotiation")
-    pc.onnegotiationneeded = async () => { if (!p.up) return; try { p.making = true; await pc.setLocalDescription(); this.tell(id, { k: 'sdp', sdp: pc.localDescription }); } catch (e) { console.warn(e); } finally { p.making = false; } };
+    pc.onnegotiationneeded = async () => { const t = Date.now(); if (p.polite) { await wait(250); if (p.took >= t) return; } this.turn(p, async () => { if (!p.up || pc.signalingState !== 'stable') return; const n = p.offered = b64(rnd(6)); await pc.setLocalDescription(); this.tell(id, { k: 'sdp', sdp: pc.localDescription, n }); this.unanswered(p, n, 8000); }).catch(e => console.warn(e)); }; // the polite side waits a moment, as both often start at once. If anything is still needed after that, the browser asks again
     pc.onicecandidate = e => { if (p.up && e.candidate) this.tell(id, { k: 'ice', c: e.candidate }); };
     pc.ontrack = e => this.hooks.event('track', e, null, id);
     setTimeout(() => { if (!p.up) this.drop(id, p); }, 25000); return p;
   }
   async direct(id, m) {
     const p = this.peers.get(id); if (!p) return;
-    if (m.k === 'sdp') { const clash = m.sdp.type === 'offer' && (p.making || p.pc.signalingState !== 'stable'); p.skip = !p.polite && clash; if (p.skip) return; await p.pc.setRemoteDescription(Mesh.agree(p.pc, m.sdp)); if (m.sdp.type === 'offer') { await p.pc.setLocalDescription(); this.tell(id, { k: 'sdp', sdp: p.pc.localDescription }); } }
-    else if (m.k === 'ice') { try { await p.pc.addIceCandidate(m.c); } catch (e) { if (!p.skip) throw e; } }
+    if (m.k === 'sdp') await this.turn(p, async () => { const clash = m.sdp.type === 'offer' && p.pc.signalingState !== 'stable'; p.skip = !p.polite && clash; if (p.skip || (m.sdp.type === 'answer' && (p.pc.signalingState !== 'have-local-offer' || (m.re && m.re !== p.offered)))) return; try { await p.pc.setRemoteDescription(Mesh.agree(p.pc, m.sdp)); } catch (e) { if (m.sdp.type === 'offer') { console.warn('refused', e); return this.drop(id, p); } throw e; } p.took = Date.now(); if (m.sdp.type === 'offer') { await p.pc.setLocalDescription(); this.tell(id, { k: 'sdp', sdp: p.pc.localDescription, re: m.n }); } });
+    else if (m.k === 'ice') await this.turn(p, async () => { try { await p.pc.addIceCandidate(m.c); } catch (e) { if (!p.skip) throw e; } });
     else if (m.k === 'pulse') { p.pulse = Date.now(); if (p.ill && p.pc.connectionState === 'connected') this.well(p); }
     else this.hooks.event('direct', m, this.people.get(id) || { pub: p.pub, state: {} }, id);
   }
-  drop(id, only) { const p = this.peers.get(id); if (!p || (only && p !== only)) return; this.peers.delete(id); const was = p.up; p.up = false; clearTimeout(p.cure); p.pc.close(); if (this.on && this.people.has(id)) setTimeout(() => this.on && this.people.has(id) && !this.peers.has(id) && (this.id < id ? this.reach(id, p.pub) : this.hello(id)), was ? 1000 : 12500); this.hooks.event('down', null, null, id); this.hooks.event('people'); }
+  drop(id, only) { const p = this.peers.get(id); if (!p || (only && p !== only)) return; this.peers.delete(id); const was = p.up; p.up = false; clearTimeout(p.cure); p.pc.close(); if (this.on && this.people.has(id)) setTimeout(() => this.on && this.people.has(id) && !this.peers.has(id) && (this.id < id ? this.reach(id, p.pub) : this.hello(id)), was ? 1000 : 12500); if (was) setTimeout(() => this.lapse(id), 15000); this.hooks.event('down', null, null, id); this.hooks.event('people'); }
+  /** Their window vanished without a goodbye: anybody still there would have answered by now. */
+  lapse(id) { const w = this.people.get(id); if (this.on && w && !this.peers.get(id)?.up && Date.now() - w.at > 12000) { this.people.delete(id); this.hooks.event('people'); } }
   /** The network changed: try everybody again now. */
   again() { if (!this.on) return; for (const p of this.peers.values()) p.mendAt = 0; this.tries.clear(); for (const [id, p] of this.peers) if (p.up && p.pc.connectionState !== 'connected') this.sick(id, p); this.hello(); }
   prune() { const now = Date.now(); let n = 0; for (const [id, w] of this.people) if (!this.peers.get(id)?.up && now - w.at > 80000) { this.people.delete(id); n++; } for (const [i, t] of this.seen) if (now - t > 2 * SKEW) this.seen.delete(i); if (n) this.hooks.event('people'); }
