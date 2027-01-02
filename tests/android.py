@@ -64,7 +64,9 @@ try:
     P = Page(); js = P.js; R = "Settings.v.relays = ['ws://127.0.0.1:17779']; Settings.save(); Relays.start(Settings.relays);"
     up = lambda: js("!document.getElementById('welcome').hidden")
     if not until(lambda: safe(up), 90): print('     not up yet, so it is opened once more'); sh('am', 'start', '-n', ID + '/.MainActivity')
-    ok('it starts', lambda: until(lambda: safe(up), 120)); time.sleep(2); shot('welcome'); ok('in the app, with its engine', lambda: js("!!Shell && Store.mobile"))
+    started = until(lambda: safe(up), 120)
+    if not started and 'awake' not in (safe(lambda: adb('shell', 'echo', 'awake', t=60)) or ''): print('The emulator froze before the app could start', flush=True); os._exit(75)
+    ok('it starts', lambda: started); time.sleep(2); shot('welcome'); ok('in the app, with its engine', lambda: js("!!Shell && Store.mobile"))
     js("document.querySelector('#welcome input').value = 'Isla', document.querySelector('#welcome .main').click()"); ok('an account', lambda: until(lambda: js("document.body.dataset.ready === 'yes'"))); js(R); time.sleep(3); shot('home'); ok('the key is in the phone\'s Keystore', lambda: js('Store.info.key') == 'Android Keystore')
     bot = Bot('Callum'); js("Nets.add({ name: 'Test', host: '127.0.0.1', port: 16669, tls: false, nick: 'Isla', join: [{ name: '#test' }] })"); NET = "Nets.all[0]"
     ok('IRC straight from the phone', lambda: until(lambda: js(NET + ".rooms.get('#test')?.in"), 60)); js(f"UI.go({NET}, '#test')"); bot.say('PRIVMSG #test :hello Isla, from the pretend network'); ok('a message', lambda: until(lambda: js("document.getElementById('log').textContent.includes('pretend network')"))); js(NET + ".send('#test', { text: 'hello back' })"); ok('and back', lambda: until(lambda: ':hello back' in bot.got)); time.sleep(1); shot('irc')

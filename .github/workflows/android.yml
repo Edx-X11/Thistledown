@@ -29,7 +29,7 @@ jobs:
   try:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 70
     strategy: { fail-fast: false, matrix: { api: [34, 36] } }
     steps:
       - uses: actions/checkout@v4
@@ -42,9 +42,13 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           export ANDROID_AVD_HOME="$HOME/.config/.android/avd" PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
           yes | sdkmanager --licenses >/dev/null 2>&1 || true; sdkmanager "$I" emulator platform-tools >/dev/null; echo no | avdmanager create avd -n try -k "$I" -d pixel_5 --force
-          emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 >/tmp/emu.log 2>&1 &
-          timeout 400 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { cat /tmp/emu.log; exit 1; }; sleep 20
-          timeout 1800 python3 -u tests/android.py t/app-debug.apk || { echo '--- the emulator:'; tail -40 /tmp/emu.log; free -m; adb devices; exit 1; }
+          for try in 1 2; do
+            emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -feature -Vulkan -memory 4096 -cores 3 >/tmp/emu.log 2>&1 & emu=$!
+            timeout 400 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { cat /tmp/emu.log; exit 1; }; sleep 20
+            code=0; timeout 1500 python3 -u tests/android.py t/app-debug.apk || code=$?; [ $code = 0 ] && exit 0
+            echo '--- the emulator:'; tail -40 /tmp/emu.log; free -m; [ $code = 75 ] || exit 1 # 75: the emulator itself froze, which says nothing about the app
+            echo "::warning::The emulator froze"; kill -9 $emu; pkill -9 qemu-system || true; adb kill-server; sleep 5
+          done; exit 1
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'pictures-android-${{ matrix.api }}', path: shots, retention-days: 7 }
