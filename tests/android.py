@@ -20,15 +20,11 @@ def safe(f):
     try: return f()
     except Exception: return None
 def stuck():
-    """What the page's process and the drawing threads are waiting for, when the page doesn't answer."""
+    """Is it the page that doesn't answer, or only our own line into it? Over IRC it can be asked another way."""
     try:
-        adb('root', t=20); time.sleep(3); ps = [l.split() for l in adb('shell', 'ps', '-A', '-o', 'PID,NAME,S,WCHAN', t=30).splitlines() if ID in l or 'sandboxed' in l]; print('     processes:', ps, flush=True)
-        print('     frozen:', adb('shell', 'for p in ' + ' '.join(p[0] for p in ps) + '; do cat /proc/$p/cgroup | head -1; u=$(stat -c %u /proc/$p); cat /sys/fs/cgroup/uid_$u/pid_$p/cgroup.freeze /sys/fs/cgroup/apps/uid_$u/pid_$p/cgroup.freeze 2>/dev/null; grep State /proc/$p/status; done', t=30).split('\n'), flush=True)
-        for p in ps:
-            for t in adb('shell', 'debuggerd', '-b', p[0], t=90).split('\n\n'):
-                m = re.search(r'"([^"]+)" sysTid', t)
-                if m and re.search('CrRendererMain|Gpu|Viz|RenderThread|JavaBridge|Compositor|rks.thistledown|Chrome_ChildIO|Chrome_IOThread|DevTools', m[1]): print('      ', p[1][-40:], m[1], '|', ' < '.join(re.sub(r'^#\d+ pc \w+\s+', '', l.strip()).split(' (BuildId')[0].split('/')[-1][:80] for l in t.splitlines() if l.strip().startswith('#'))[:900], flush=True)
-    except Exception as e: print('     no stack:', repr(e)[:200], flush=True)
+        n = bot.got.count('VERSION Thistledown'); bot.say('PRIVMSG Isla :\x01VERSION\x01'); alive = until(lambda: bot.got.count('VERSION Thistledown') > n, 20)
+        print('     asked over IRC, the page is', 'ALIVE' if alive else 'silent', '| sockets', re.findall(r'@(webview_devtools\S+)', sh('cat', '/proc/net/unix')), '| app', sh('pidof', ID).strip(), '| forwards', adb('forward', '--list').split('\n'), flush=True)
+    except Exception as e: print('     could not ask:', repr(e)[:200], flush=True)
 def ok(name, f):
     try: r = f(); good = r is None or bool(r)
     except Exception as e: good, r = False, repr(e)[:400]
